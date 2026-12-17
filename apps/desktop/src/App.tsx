@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import {
   type DocItem, type Job, type JobStatus, type PrintOptions, type Settings,
-  defaultOptions, defaultSettings, fmtSize, newToken, quote, sha256, uid,
+  defaultOptions, defaultSettings, fmtSize, newToken, nextRequestNo, quote, sha256, uid,
 } from "./lib/types";
 import * as pdf from "./lib/pdfTools";
 import type { InkMode, InkPreview } from "./lib/inkSaver";
@@ -22,22 +22,22 @@ const LS = { settings: "pb.settings", docs: "pb.docs", jobs: "pb.jobs", auth: "p
 const load = <T,>(k: string, fb: T): T => { try { const v = localStorage.getItem(k); return v ? { ...fb, ...JSON.parse(v) } : fb; } catch { return fb; } };
 const loadArr = <T,>(k: string): T[] => { try { return JSON.parse(localStorage.getItem(k) ?? "[]"); } catch { return []; } };
 
-type Page = "counter" | "queue" | "files" | "transfer" | "pdf" | "ink" | "devices" | "settings" | "shop";
-const MAIN_NAV: { id: Page; label: string; hint: string }[] = [
-  { id: "counter", label: "Counter", hint: "Receive, prepare and print" },
-  { id: "queue", label: "Print queue", hint: "Pending and completed jobs" },
-  { id: "files", label: "Files", hint: "Local documents" },
-  { id: "transfer", label: "Transfer", hint: "QR send and receive" },
-  { id: "pdf", label: "PDF tools", hint: "Edit and prepare documents" },
-  { id: "ink", label: "Ink saver", hint: "Optimize before printing" },
-  { id: "devices", label: "Devices", hint: "Linked PCs and printers" },
-  { id: "settings", label: "Settings", hint: "Account and preferences" },
+type Page = "home" | "queue" | "files" | "transfer" | "pdf" | "ink" | "devices" | "settings" | "shop";
+const MAIN_NAV: { id: Page; label: string; icon: string }[] = [
+  { id: "home", label: "Home", icon: "⌂" },
+  { id: "queue", label: "Print queue", icon: "▦" },
+  { id: "files", label: "Files", icon: "📄" },
+  { id: "transfer", label: "Transfer", icon: "⇄" },
+  { id: "pdf", label: "PDF tools", icon: "✂" },
+  { id: "ink", label: "Ink saver", icon: "◐" },
+  { id: "devices", label: "Devices", icon: "🖨" },
+  { id: "settings", label: "Settings", icon: "⚙" },
 ];
 const SHOP_NAV: { id: Page; label: string; hint: string } = { id: "shop", label: "Shop mode", hint: "Services, rates and reports" };
 const STATUS: Record<JobStatus, { label: string; cls: string }> = {
-  received: { label: "New", cls: "blue" }, approved: { label: "Approved", cls: "blue" },
-  printing: { label: "Printing", cls: "amber" }, ready: { label: "Ready", cls: "green" },
-  collected: { label: "Done", cls: "" }, failed: { label: "Failed", cls: "red" }, cancelled: { label: "Cancelled", cls: "red" },
+  received: { label: "New", cls: "violet" }, approved: { label: "New", cls: "violet" },
+  printing: { label: "Printing", cls: "blue" }, ready: { label: "Ready", cls: "green" },
+  collected: { label: "Completed", cls: "muted" }, failed: { label: "Failed", cls: "red" }, cancelled: { label: "Cancelled", cls: "red" },
 };
 
 export default function App() {
@@ -45,8 +45,11 @@ export default function App() {
   const [email, setEmail] = useState(() => localStorage.getItem(LS.email) ?? "");
   const [settings, setSettings] = useState<Settings>(() => load(LS.settings, defaultSettings));
   const [docs, setDocs] = useState<DocItem[]>(() => loadArr(LS.docs));
-  const [jobs, setJobs] = useState<Job[]>(() => loadArr(LS.jobs));
-  const [page, setPage] = useState<Page>("counter");
+  const [jobs, setJobs] = useState<Job[]>(() => {
+    const raw = loadArr<Partial<Job> & { id: string }>(LS.jobs);
+    return raw.map((j, i) => ({ requestNo: j.requestNo ?? 1048 + i, ...j } as Job));
+  });
+  const [page, setPage] = useState<Page>("home");
   const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
   useEffect(() => {
     if (!msg) return;
@@ -105,7 +108,7 @@ export default function App() {
     pdf.download(dataUrl, name);
   }
   function queueDoc(doc: DocItem, openQueue = false) {
-    const job: Job = { id: uid(), token: newToken(), title: doc.name, kind: "print", docId: doc.id, status: "received", options: doc.options, pages: doc.pages, amount: quote(settings, doc.pages, doc.options), createdAt: Date.now() };
+    const job: Job = { id: uid(), requestNo: nextRequestNo(), token: newToken(), title: doc.name, kind: "print", docId: doc.id, status: "received", options: doc.options, pages: doc.pages, amount: quote(settings, doc.pages, doc.options), createdAt: Date.now() };
     setJobs((j) => [job, ...j]);
     flash(`Added to queue · token ${job.token}`);
     if (openQueue) setPage("queue");
@@ -142,7 +145,7 @@ export default function App() {
         {msg && <div className="toast ok" role="status">{msg}</div>}
         {err && <div className="toast error" role="alert">{err}</div>}
         {!inTauri && <div className="browser-hint">Preview mode — install the desktop app for customer QR and real printing.</div>}
-        {page === "counter" && <CounterPage c={ctx} />}
+        {page === "home" && <HomePage c={ctx} />}
         {page === "queue" && <Queue {...ctx} />}
         {page === "files" && <FilesPage {...ctx} />}
         {page === "transfer" && <TransferPage c={ctx} />}
@@ -263,7 +266,7 @@ function queueStatusUi(s: JobStatus): { label: string; cls: string } {
   return { label: "Waiting…", cls: "amber" };
 }
 
-function CounterPage({ c }: { c: Ctx }) {
+function HomePage({ c }: { c: Ctx }) {
   const { srv, qr, toggle } = useCustomerQr(c);
   const [sel, setSel] = useState("");
   const [receiveOpen, setReceiveOpen] = useState(false);
@@ -299,8 +302,11 @@ function CounterPage({ c }: { c: Ctx }) {
   const queueRows = c.jobs.slice(0, 6);
 
   return (<>
-    <div className="counter-top">
-      <h1>Counter</h1>
+    <div className="page-top">
+      <div>
+        <h1>Print requests</h1>
+        <p className="muted small" style={{ margin: "4px 0 0" }}>Receive and manage incoming documents.</p>
+      </div>
       <div className="row">
         <span className="status-pill">{c.settings.deviceName} · <span className="printer-ready">Online</span></span>
         <button type="button" className="btn ghost small" onClick={() => setReceiveOpen(true)}>▣ Receive files</button>
@@ -779,7 +785,7 @@ function Services(c: Ctx & { embedded?: boolean }) {
   function addJob(sid: string) {
     const s = c.settings.services.find((x) => x.id === sid)!;
     const q = Math.max(1, qty[sid] ?? 1);
-    const job: Job = { id: uid(), token: newToken(), title: `${s.name} × ${q}`, kind: "service", serviceId: sid, status: "received", pages: q, amount: c.settings.pricingEnabled ? s.price * q : 0, createdAt: Date.now() };
+    const job: Job = { id: uid(), requestNo: nextRequestNo(), token: newToken(), title: `${s.name} × ${q}`, kind: "service", serviceId: sid, status: "received", pages: q, amount: c.settings.pricingEnabled ? s.price * q : 0, createdAt: Date.now() };
     c.setJobs((j) => [job, ...j]); c.flash(`${s.name} job ${job.token} added to queue.`);
   }
   return (<>

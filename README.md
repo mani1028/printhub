@@ -60,6 +60,9 @@ Clean generated files (node_modules, dist, venv, old `apps/web` folder if left f
 
 ## Deploy
 
+- **LAN / test server (IP + port):** `./scripts/test-server.sh` — API on `:8000`,
+  website preview on `:4173`. Details: `docs/TEST_SERVER.md`. Docker-only API:
+  `docker compose -f docker-compose.test.yml up -d --build`.
 - **API + PostgreSQL + pgAdmin on VPS:** `apps/api/README.md`
   (`docker compose up -d --build`, API behind HTTPS, pgAdmin localhost-only).
 - **Website:** `cd apps/website && npm run build` → deploy `dist/` to any

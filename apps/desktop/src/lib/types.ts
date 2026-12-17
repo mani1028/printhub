@@ -25,6 +25,7 @@ export type JobStatus = "received" | "approved" | "printing" | "ready" | "collec
 
 export type Job = {
   id: string;
+  requestNo: number;
   token: string;
   title: string;
   kind: "print" | "service";
@@ -120,6 +121,14 @@ export function parseRange(range: string, total: number): number[] {
 export const fmtSize = (n: number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`;
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 export const newToken = () => "PB-" + Math.floor(1000 + Math.random() * 9000);
+
+const REQNO_KEY = "pb.reqno";
+export function nextRequestNo(): number {
+  const n = Math.max(1040, Number(localStorage.getItem(REQNO_KEY) ?? "1047"));
+  const next = n + 1;
+  localStorage.setItem(REQNO_KEY, String(next));
+  return next;
+}
 
 export async function sha256(buf: ArrayBuffer): Promise<string> {
   const h = await crypto.subtle.digest("SHA-256", buf);
