@@ -1,15 +1,24 @@
-# Quick test deploy: API on :8000 (SQLite). Not for production.
-# Usage: JWT_SECRET='...32chars...' docker compose -f docker-compose.test.yml up -d --build
+# Test VPS: API + website on host ports (defaults 8800 / 8810 — not 8000).
+# docker compose -f docker-compose.test.yml --env-file deploy/vps-test.env up -d --build
 services:
   api:
     build: ./apps/api
-    ports: ["0.0.0.0:8000:8000"]
+    ports: ["0.0.0.0:${HOST_API_PORT:-8800}:8000"]
     environment:
       DATABASE_URL: sqlite:////data/printhub-test.db
-      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (32+ chars)}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in deploy/vps-test.env}
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     volumes: [api_data:/data]
+    restart: unless-stopped
+  website:
+    build:
+      context: ./apps/website
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://127.0.0.1:8800}
+    ports: ["0.0.0.0:${HOST_WEB_PORT:-8810}:80"]
+    depends_on: [api]
     restart: unless-stopped
 volumes:
   api_data: {}

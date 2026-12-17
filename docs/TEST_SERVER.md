@@ -40,7 +40,24 @@ echo 'VITE_API_URL=http://YOUR_LAN_IP:8000' > .env
 VITE_API_URL=http://YOUR_LAN_IP:8000 npm run tauri:dev
 ```
 
-## Option B — VPS (Docker, API only)
+## PrintHub test VPS (95.217.40.106)
+
+Port **8000** on this host is already used (HTTPPhone). PrintHub uses:
+
+| Service | URL |
+|---------|-----|
+| **API** | http://95.217.40.106:8800 |
+| **Website** | http://95.217.40.106:8810 |
+| **Desktop** | `VITE_API_URL=http://95.217.40.106:8800` |
+
+Deploy / update from your Mac (SSH as root):
+
+```bash
+chmod +x scripts/deploy-test-vps.sh
+./scripts/deploy-test-vps.sh
+```
+
+## Option B — VPS (Docker, API + website)
 
 On a small Linux VPS (open **TCP 8000** in the firewall):
 
