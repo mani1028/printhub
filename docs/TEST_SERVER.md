@@ -50,6 +50,14 @@ Port **8000** on this host is already used (HTTPPhone). PrintHub uses:
 | **Website** | http://95.217.40.106:8810 |
 | **Desktop** | `VITE_API_URL=http://95.217.40.106:8800` |
 
+**Test login (website or desktop API auth):**
+
+| Email | Password | Shop name |
+|-------|----------|-----------|
+| `demo@printhub.shop` | `PrintHub2025` | Demo Xerox Shop |
+
+Test-only credentials on the public test VPS — change or delete before production.
+
 Deploy / update from your Mac (SSH as root):
 
 ```bash
