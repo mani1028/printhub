@@ -42,6 +42,11 @@ export default function App() {
   const [jobs, setJobs] = useState<Job[]>(() => loadArr(LS.jobs));
   const [page, setPage] = useState<Page>("dashboard");
   const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
+  useEffect(() => {
+    if (!msg) return;
+    const t = setTimeout(() => setMsg(""), 4500);
+    return () => clearTimeout(t);
+  }, [msg]);
 
   useEffect(() => { localStorage.setItem(LS.settings, JSON.stringify(settings)); }, [settings]);
   useEffect(() => { try { localStorage.setItem(LS.docs, JSON.stringify(docs)); } catch { /* large files: metadata kept in memory */ } }, [docs]);
@@ -87,14 +92,19 @@ export default function App() {
   if (!settings.shopName) return <ShopSetup settings={settings} patch={patch} />;
 
   const today = jobs.filter((j) => new Date(j.createdAt).toDateString() === new Date().toDateString());
+  const navItems = useMemo(
+    () => NAV.filter((n) => (n.id === "pricing" ? settings.pricingEnabled : true)),
+    [settings.pricingEnabled],
+  );
+  const pageTitle = navItems.find((n) => n.id === page)?.label ?? "PrintHub";
   const ctx = { settings, patch, docs, setDocs, jobs, setJobs, addFiles, addBytes, queueDoc, setJob, flash, fail, setPage, email };
 
   return (
     <div className="shell">
-      <aside className="sidebar">
+      <aside className="sidebar" aria-label="Main navigation">
         <div className="brand">PrintHub</div>
         <div className="brandsub">Free · Local-first<br />{settings.shopName}</div>
-        {NAV.map((n) => (
+        {navItems.map((n) => (
           <button key={n.id} className={"navbtn" + (page === n.id ? " on" : "")} onClick={() => setPage(n.id)}>
             <span aria-hidden>{n.icon}</span><span className="lbl">{n.label}</span>
           </button>
@@ -102,8 +112,9 @@ export default function App() {
         <div className="sidefoot">{email || "Local account"}<br />Documents stay on this computer.</div>
       </aside>
       <main className="main">
-        {msg && <div className="ok" style={{ marginBottom: 14 }}>{msg}</div>}
-        {err && <div className="error" style={{ marginBottom: 14 }}>{err}</div>}
+        <div className="mobile-top">{pageTitle}</div>
+        {msg && <div className="toast ok" role="status">{msg}</div>}
+        {err && <div className="toast error" role="alert">{err}</div>}
         {page === "dashboard" && <Dashboard {...ctx} today={today} />}
         {page === "documents" && <Documents {...ctx} />}
         {page === "editor" && <Editor {...ctx} />}
@@ -233,7 +244,7 @@ function Documents(c: Ctx) {
       <input ref={input} type="file" multiple accept=".pdf,.jpg,.jpeg,.png" hidden onChange={(e) => e.target.files && c.addFiles(e.target.files)} />
       <div className="small muted" style={{ marginTop: 8 }}>Max 25 MB per file · auto-cleanup after {c.settings.retentionDays} day(s) · duplicates detected by hash</div>
     </div>
-    <div className="grid" style={{ gridTemplateColumns: "minmax(300px,1.2fr) minmax(280px,1fr)", marginTop: 16, alignItems: "start" }}>
+    <div className="grid doc-split" style={{ marginTop: 16, alignItems: "start" }}>
       <div className="card"><h2>Workspace ({c.docs.length})</h2>
         {c.docs.length === 0 && <p className="muted">No documents yet.</p>}
         <table><thead><tr><th>File</th><th>Pages</th><th>Size</th><th>Source</th><th></th></tr></thead><tbody>

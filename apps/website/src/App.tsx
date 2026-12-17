@@ -31,31 +31,70 @@ const FAQS = [
   ["Does the customer need internet or an account?", "No account. Their phone must be on the same shop Wi-Fi as the computer for QR upload."],
 ];
 
+function SiteNav({
+  profile, go, onSignOut,
+}: {
+  profile: Profile | null;
+  go: (v: View) => void;
+  onSignOut: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const nav = (v: View) => { setOpen(false); go(v); };
+  const signedOut = (
+    <>
+      <button type="button" onClick={() => nav("login")}>Login</button>
+      <button type="button" className="btn" onClick={() => nav("register")}>Create free account</button>
+    </>
+  );
+  const signedIn = (
+    <>
+      <button type="button" onClick={() => nav("dashboard")}>Dashboard</button>
+      <button type="button" className="btn ghost" onClick={() => { setOpen(false); onSignOut(); }}>Sign out</button>
+    </>
+  );
+  return (
+    <>
+      <header className="nav">
+        <button type="button" className="brand" onClick={() => nav("home")}>PrintHub</button>
+        <nav className="nav-links" aria-label="Main">
+          <button type="button" onClick={() => nav("home")}>Home</button>
+          <button type="button" onClick={() => nav("downloads")}>Downloads</button>
+          {profile ? signedIn : signedOut}
+        </nav>
+        <button type="button" className="menu-btn" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen((o) => !o)}>
+          Menu
+        </button>
+      </header>
+      <div className={"mobile-drawer" + (open ? " open" : "")} id="mobile-menu" role="presentation" onClick={() => setOpen(false)}>
+        <div className="drawer-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Menu">
+          <button type="button" onClick={() => nav("home")}>Home</button>
+          <button type="button" onClick={() => nav("downloads")}>Downloads</button>
+          {profile ? (
+            <>
+              <button type="button" onClick={() => nav("dashboard")}>Dashboard</button>
+              <button type="button" className="btn ghost" onClick={() => { setOpen(false); onSignOut(); }}>Sign out</button>
+            </>
+          ) : (
+            <>
+              <button type="button" onClick={() => nav("login")}>Login</button>
+              <button type="button" className="btn" onClick={() => nav("register")}>Create account</button>
+            </>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
 export default function App() {
   const [view, setView] = useState<View>(() => (storedProfile() ? "dashboard" : "home"));
   const [profile, setProfile] = useState<Profile | null>(storedProfile());
   const go = (v: View) => { setView(v); window.scrollTo(0, 0); };
+  const signOut = () => { signOutLocal(); setProfile(null); go("home"); };
 
   return (
     <div className="page">
-      <header className="nav">
-        <button className="brand" onClick={() => go("home")}>PrintHub</button>
-        <nav>
-          <button onClick={() => go("home")}>Home</button>
-          <button onClick={() => go("downloads")}>Downloads</button>
-          {profile ? (
-            <>
-              <button onClick={() => go("dashboard")}>Dashboard</button>
-              <button className="btn ghost" onClick={() => { signOutLocal(); setProfile(null); go("home"); }}>Sign out</button>
-            </>
-          ) : (
-            <>
-              <button onClick={() => go("login")}>Login</button>
-              <button className="btn" onClick={() => go("register")}>Create free account</button>
-            </>
-          )}
-        </nav>
-      </header>
+      <SiteNav profile={profile} go={go} onSignOut={signOut} />
 
       {view === "home" && <Home go={go} signedIn={Boolean(profile)} />}
       {(view === "login" || view === "register") && (
@@ -88,7 +127,7 @@ function Home({ go, signedIn }: { go: (v: View) => void; signedIn: boolean }) {
           <button className="btn big" onClick={() => go("downloads")}>Download free</button>
           {!signedIn && <button className="btn ghost big" onClick={() => go("register")}>Create free account</button>}
         </div>
-        <p className="muted small">Windows &amp; macOS · No subscription · No per-order commission</p>
+        <p className="muted small">Shop PC: Windows &amp; macOS · Customers use phone browser · No subscription</p>
       </section>
 
       <section className="section">
@@ -191,7 +230,7 @@ function Dashboard({ profile }: { profile: Profile }) {
       {devices?.length === 0 && <p className="muted">No computers linked yet. Install the desktop app and sign in, or use a pairing code.</p>}
       <div className="grid">
         {devices?.map((d) => (
-          <article className="card" key={d.id}>
+          <article className="card device-card" key={d.id}>
             <h4>{d.name} <span className={d.online ? "badge on" : "badge"}>{d.online ? "Online" : "Offline"}</span></h4>
             <p className="muted small">{d.platform}{d.last_seen_at ? ` · last seen ${new Date(d.last_seen_at).toLocaleString()}` : ""}</p>
             <p className="small">{d.printers.length ? d.printers.map((p) => p.name ?? "Printer").join(", ") : "No printers reported"}</p>
@@ -218,16 +257,20 @@ function Downloads() {
       </p>
       <div className="grid two">
         <article className="card">
-          <h3>Windows</h3>
-          <p>Windows 10/11 · .msi or .exe installer · works with your installed printers.</p>
+          <h3>Windows (shop PC)</h3>
+          <p>Windows 10/11 · MSI or EXE · connects to your installed printers.</p>
           <a className="btn" href="https://github.com/mani1028/printhub/releases" target="_blank" rel="noreferrer">Windows downloads</a>
         </article>
         <article className="card">
-          <h3>macOS</h3>
-          <p>Apple Silicon and Intel · .dmg installer · works with your installed printers.</p>
+          <h3>macOS (shop PC)</h3>
+          <p>Apple Silicon and Intel · DMG installer · CUPS printers.</p>
           <a className="btn" href="https://github.com/mani1028/printhub/releases" target="_blank" rel="noreferrer">macOS downloads</a>
         </article>
       </div>
+      <article className="card mt">
+        <h3>Android &amp; iPhone (customers)</h3>
+        <p className="muted">No app to install. Customers scan your shop QR and upload in Chrome/Safari on the same Wi‑Fi. Printing and editing run only on the shop computer app.</p>
+      </article>
       <article className="card mt">
         <h3>After installing</h3>
         <ol>

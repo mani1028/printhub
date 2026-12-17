@@ -25,21 +25,30 @@ Editor (default Standard = original unchanged; see `docs/INK_SAVER.md`).
 All UI is React components. The only `.html` files are the minimal Vite
 entry `index.html` in each React app, which React requires.
 
-## Run locally
+## Run locally (three terminals)
+
+Use the helper scripts so **uvicorn always runs from `.venv`** (avoids Homebrew Python missing `email-validator`):
 
 ```bash
-# 1) Backend API (SQLite quick start; PostgreSQL via docker compose — apps/api/README.md)
-cd apps/api && python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements-dev.txt
-DATABASE_URL=sqlite:///./dev.db uvicorn app.main:app --reload --port 8000
+# Terminal 1 — API → http://127.0.0.1:8000
+./scripts/dev-api.sh
 
-# 2) Website (new terminal) → http://localhost:5174
-cd apps/website && cp .env.example .env && npm install && npm run dev
+# Terminal 2 — Website → URL printed by Vite (often :5173)
+VITE_API_URL=http://localhost:8000 ./scripts/dev-website.sh
 
-# 3) Desktop app (new terminal; needs Rust — see BUILD.md)
-cd apps/desktop && cp .env.example .env && npm install && npm run tauri:dev
-# Frontend-only preview without Rust: npm run dev
+# Terminal 3 — Desktop UI preview (full app needs Rust: npm run tauri:dev)
+VITE_API_URL=http://localhost:8000 ./scripts/dev-desktop.sh
 ```
+
+Manual equivalent for API:
+
+```bash
+cd apps/api && python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+.venv/bin/python -m uvicorn app.main:app --reload --port 8000
+```
+
+PostgreSQL on VPS: `apps/api/README.md` (`docker compose up -d --build`).
 
 Tests: `cd apps/api && python -m pytest tests -q`
 

@@ -460,39 +460,62 @@ fn customer_html(config: &ServerConfig) -> String {
     };
     format!(
         r##"<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{shop} — Print</title>
-<style>body{{font-family:system-ui,sans-serif;margin:0;background:#eef2f6;color:#1c2b3a}}
-.wrap{{max-width:480px;margin:0 auto;padding:18px}}.card{{background:#fff;border:1px solid #d9e2ec;border-radius:14px;padding:18px;margin-bottom:14px}}
-h1{{font-size:22px;color:#12263f;margin:0 0 4px}}label{{font-size:13px;font-weight:600;color:#5b6b7c;display:block;margin:12px 0 5px}}
-select,input{{width:100%;padding:11px;border:1px solid #d9e2ec;border-radius:9px;font-size:16px;box-sizing:border-box}}
-button{{width:100%;background:#1d6fbf;color:#fff;border:0;border-radius:10px;padding:15px;font-size:17px;font-weight:700;margin-top:16px}}
-.seg{{display:flex;gap:6px}}.seg button{{flex:1;background:#e8eff6;color:#5b6b7c;margin:0;padding:11px}}.seg button.on{{background:#12263f;color:#fff}}
-.token{{font-size:40px;font-weight:800;color:#12263f;text-align:center}}.muted{{color:#5b6b7c;font-size:14px}}</style></head>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{shop} — Upload</title>
+<style>
+:root{{--n:#12263f;--b:#1d6fbf;--m:#5b6b7c;--line:#d9e2ec}}
+*{{box-sizing:border-box}}body{{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#f4f8fc;color:#1c2b3a;padding-bottom:88px}}
+.wrap{{max-width:440px;margin:0 auto;padding:16px}}
+.card{{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 2px 10px rgba(18,38,63,.06)}}
+h1{{font-size:1.25rem;color:var(--n);margin:0 0 6px}}
+.steps{{display:flex;gap:8px;margin:12px 0 4px;font-size:12px;font-weight:700;color:var(--m)}}
+.steps span.on{{color:var(--b)}}
+label{{font-size:13px;font-weight:600;color:var(--m);display:block;margin:14px 0 6px}}
+input[type=file]{{width:100%;padding:14px;border:2px dashed #b9cbdd;border-radius:12px;background:#f8fbfd;font-size:16px}}
+input[type=number],input[type=text]{{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px}}
+.seg{{display:flex;gap:6px;flex-wrap:wrap}}.seg button{{flex:1;min-width:calc(50% - 3px);background:#e8eff6;color:var(--m);border:0;border-radius:10px;padding:12px;font-weight:600;font-size:15px}}
+.seg button.on{{background:var(--n);color:#fff}}
+.fname{{font-size:14px;font-weight:600;color:var(--n);margin-top:8px;word-break:break-all}}
+.bar{{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 20px rgba(18,38,63,.08)}}
+.bar button{{width:100%;background:var(--b);color:#fff;border:0;border-radius:12px;padding:16px;font-size:17px;font-weight:700;min-height:52px}}
+.bar button:disabled{{opacity:.5}}
+.token{{font-size:2.25rem;font-weight:800;color:var(--n);text-align:center;letter-spacing:.06em}}
+.muted{{color:var(--m);font-size:14px;line-height:1.45}}
+#err{{color:#c0392b;font-weight:600;margin-top:8px;font-size:14px}}
+details{{margin-top:8px}}details summary{{font-weight:600;color:var(--n);cursor:pointer}}
+</style></head>
 <body><div class="wrap">
-<div class="card"><h1>{shop}</h1><div class="muted">Connected via shop Wi-Fi · No login · File goes directly to the shop computer and is deleted after printing.</div></div>
+<div class="card"><h1>{shop}</h1><p class="muted">Shop Wi‑Fi only · No login · File goes to the shop computer · Deleted after printing.</p></div>
 <div class="card" id="form">
-<label>1. Choose PDF / photo</label><input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png">
-<label>2. Colour</label><div class="seg" id="colour"><button data-v="bw" class="on">Black &amp; white</button><button data-v="colour">Colour</button></div>
-<label>Sides</label><div class="seg" id="sides"><button data-v="single" class="on">Single-sided</button><button data-v="double">Double-sided</button></div>
+<div class="steps"><span class="on">1 Upload</span>→<span>2 Options</span>→<span>3 Send</span></div>
+<label for="file">Choose PDF or photo</label>
+<input type="file" id="file" accept=".pdf,.jpg,.jpeg,.png" capture="environment">
+<div class="fname" id="fname"></div>
+<label>Colour</label><div class="seg" id="colour"><button type="button" data-v="bw" class="on">Black &amp; white</button><button type="button" data-v="colour">Colour</button></div>
+<label>Sides</label><div class="seg" id="sides"><button type="button" data-v="single" class="on">Single-sided</button><button type="button" data-v="double">Double-sided</button></div>
+<details><summary>More options</summary>
 <label>Copies</label><input type="number" id="copies" value="1" min="1" max="200">
-<label>Your name (optional)</label><input type="text" id="name" placeholder="For counter identification">
+<label>Your name (optional)</label><input type="text" id="name" placeholder="Shown at counter" autocomplete="name">
+</details>
 <div id="price" class="muted" style="margin-top:12px"></div>
-<button id="send">Send to shop</button><div id="err" style="color:#c0392b;margin-top:10px"></div></div>
-<div class="card" id="done" style="display:none"><div class="muted" style="text-align:center">Show this token at the counter</div>
-<div class="token" id="token"></div><div class="muted" style="text-align:center">Your document reached the shop computer.</div></div>
+<div id="err" role="alert"></div></div>
+<div class="card" id="done" style="display:none"><p class="muted" style="text-align:center;margin:0">Show this token at the counter</p>
+<div class="token" id="token"></div><p class="muted" style="text-align:center">Sent to the shop computer. Wait for Ready, then collect.</p></div>
 </div>
+<div class="bar" id="bar"><button type="button" id="send">Send to shop</button></div>
 <script>
 {pricing_js}
 const TOKEN="{token}";
-const pick=id=>{{let v=document.querySelector('#'+id+' .on').dataset.v;
- document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{{document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.remove('on'));b.classList.add('on');}});return()=>document.querySelector('#'+id+' .on').dataset.v;}};
+const pick=id=>{{document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{{document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.remove('on'));b.classList.add('on');}});return()=>document.querySelector('#'+id+' .on').dataset.v;}};
 const colour=pick('colour'),sides=pick('sides');
-document.getElementById('send').onclick=async()=>{{
+document.getElementById('file').onchange=()=>{{const f=document.getElementById('file').files[0];
+ document.getElementById('fname').textContent=f?f.name+' ('+Math.round(f.size/1024)+' KB)':'';}};
+const send=document.getElementById('send');
+send.onclick=async()=>{{
  const f=document.getElementById('file').files[0],err=document.getElementById('err');
  if(!f){{err.textContent='Choose a file first.';return;}}
  if(f.size>25*1024*1024){{err.textContent='File is over the 25 MB limit.';return;}}
- err.textContent='Sending…';
+ send.disabled=true; err.textContent='Sending…';
  const buf=await f.arrayBuffer();let bin='';const u=new Uint8Array(buf);
  for(let i=0;i<u.length;i+=0x8000)bin+=String.fromCharCode(...u.subarray(i,i+0x8000));
  const res=await fetch('/api/upload',{{method:'POST',headers:{{'Content-Type':'application/json'}},
@@ -500,9 +523,10 @@ document.getElementById('send').onclick=async()=>{{
    customerName:document.getElementById('name').value,
    options:{{colour:colour(),sides:sides(),copies:+document.getElementById('copies').value||1,paper:'A4',pageRange:''}}}})}});
  const data=await res.json().catch(()=>({{}}));
- if(!res.ok){{err.textContent=data.error||'Sending failed. Stay on shop Wi-Fi and retry.';return;}}
+ if(!res.ok){{err.textContent=data.error||'Sending failed. Stay on shop Wi-Fi and retry.';send.disabled=false;return;}}
  document.getElementById('form').style.display='none';
  document.getElementById('done').style.display='block';
+ document.getElementById('bar').style.display='none';
  document.getElementById('token').textContent=data.token;
 }};
 if(RATES)document.getElementById('price').textContent='Rates: B&W ₹'+RATES.bw+'/page · Colour ₹'+RATES.colour+'/page · Minimum ₹'+RATES.min+'. Pay at counter.';
