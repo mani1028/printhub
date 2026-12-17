@@ -1,0 +1,121 @@
+export type PrintOptions = {
+  colour: "bw" | "colour";
+  sides: "single" | "double";
+  copies: number;
+  paper: "A4" | "A3" | "A5" | "Legal";
+  pageRange: string;
+};
+
+export type DocItem = {
+  id: string;
+  name: string;
+  size: number;
+  pages: number;
+  mime: string;
+  source: "import" | "qr" | "editor" | "sample";
+  hash: string;
+  duplicate: boolean;
+  dataUrl: string; // review build keeps bytes locally; desktop build also saves to app-data
+  savedPath?: string;
+  createdAt: number;
+  options: PrintOptions;
+};
+
+export type JobStatus = "received" | "approved" | "printing" | "ready" | "collected" | "failed" | "cancelled";
+
+export type Job = {
+  id: string;
+  token: string;
+  title: string;
+  kind: "print" | "service";
+  serviceId?: string;
+  docId?: string;
+  status: JobStatus;
+  options?: PrintOptions;
+  pages: number;
+  amount: number; // 0 when pricing is off
+  note?: string;
+  createdAt: number;
+};
+
+export type ServiceDef = { id: string; name: string; hint: string; unit: string; price: number; enabled: boolean };
+
+export type Settings = {
+  shopName: string;
+  ownerName: string;
+  phone: string;
+  address: string;
+  pricingEnabled: boolean; // OFF by default at launch
+  bwRate: number;
+  colourRate: number;
+  bwDuplexRate: number;
+  colourDuplexRate: number;
+  minimumOrder: number;
+  retentionDays: number;
+  serverToken: string;
+  serverPort: number;
+  services: ServiceDef[];
+};
+
+export const defaultServices: ServiceDef[] = [
+  { id: "photocopy", name: "Photocopy", hint: "Xerox copies by page count", unit: "page", price: 2, enabled: true },
+  { id: "scan", name: "Scan to PDF", hint: "Scan documents to PDF / phone", unit: "page", price: 5, enabled: true },
+  { id: "passport", name: "Passport photos", hint: "Photo layout sheet, cut-ready", unit: "sheet", price: 60, enabled: true },
+  { id: "idcard", name: "ID card print", hint: "Front + back on one sheet", unit: "card", price: 30, enabled: true },
+  { id: "lamination", name: "Lamination", hint: "A4 / ID size lamination", unit: "sheet", price: 40, enabled: true },
+  { id: "binding", name: "Spiral binding", hint: "Project / notes binding", unit: "book", price: 60, enabled: true },
+  { id: "dtp", name: "DTP / typing / resume", hint: "Typing, resume, letters", unit: "job", price: 50, enabled: true },
+  { id: "formhelp", name: "Online form help", hint: "Applications, tickets, exams", unit: "form", price: 50, enabled: true },
+  { id: "browsing", name: "Internet browsing", hint: "PC session timer billing", unit: "30 min", price: 20, enabled: true },
+];
+
+export const defaultSettings: Settings = {
+  shopName: "",
+  ownerName: "",
+  phone: "",
+  address: "",
+  pricingEnabled: false,
+  bwRate: 2,
+  colourRate: 10,
+  bwDuplexRate: 3,
+  colourDuplexRate: 16,
+  minimumOrder: 10,
+  retentionDays: 1,
+  serverToken: Math.random().toString(36).slice(2, 10),
+  serverPort: 8791,
+  services: defaultServices,
+};
+
+export const defaultOptions: PrintOptions = { colour: "bw", sides: "single", copies: 1, paper: "A4", pageRange: "" };
+
+export function quote(s: Settings, pages: number, o: PrintOptions): number {
+  if (!s.pricingEnabled) return 0;
+  const mult = o.paper === "A3" ? 2 : o.paper === "A5" ? 0.6 : o.paper === "Legal" ? 1.5 : 1;
+  const rate = o.colour === "colour" ? (o.sides === "double" ? s.colourDuplexRate : s.colourRate)
+    : (o.sides === "double" ? s.bwDuplexRate : s.bwRate);
+  const units = o.sides === "double" ? Math.ceil(pages / 2) : pages;
+  return Math.max(s.minimumOrder, Math.ceil(units * rate * mult * o.copies));
+}
+
+export function parseRange(range: string, total: number): number[] {
+  const t = range.trim();
+  if (!t) return Array.from({ length: total }, (_, i) => i + 1);
+  const out = new Set<number>();
+  for (const part of t.split(",")) {
+    const m = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if (!m) throw new Error(`Invalid page range: "${part.trim()}" (example: 1-5, 8)`);
+    const a = Number(m[1]); const b = m[2] ? Number(m[2]) : a;
+    if (a < 1 || b > total || a > b) throw new Error(`Page range ${a}-${b} is outside 1-${total}`);
+    for (let i = a; i <= b; i++) out.add(i);
+  }
+  return [...out].sort((x, y) => x - y);
+}
+
+export const fmtSize = (n: number) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`;
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+export const newToken = () => "PB-" + Math.floor(1000 + Math.random() * 9000);
+
+export async function sha256(buf: ArrayBuffer): Promise<string> {
+  const h = await crypto.subtle.digest("SHA-256", buf);
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}

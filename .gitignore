@@ -1,0 +1,14 @@
+node_modules/
+dist/
+target/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+spool/
+*.tsbuildinfo
+__pycache__/
+.venv/
+.pytest_cache/
+*.db

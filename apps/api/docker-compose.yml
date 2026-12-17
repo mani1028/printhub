@@ -1,0 +1,39 @@
+# VPS / local: PostgreSQL + pgAdmin (localhost only) + FastAPI.
+# Desktop apps talk ONLY to the API — never to PostgreSQL/pgAdmin directly.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-printhub}
+      POSTGRES_USER: ${POSTGRES_USER:-printhub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    # No host port published by default. For local dev only, uncomment:
+    # ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-printhub}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?set PGADMIN_DEFAULT_PASSWORD in .env}
+    # ADMIN ONLY: bound to localhost. Reach it via SSH tunnel
+    # (ssh -L 5050:127.0.0.1:5050 user@vps), never publish it to the internet.
+    ports: ["127.0.0.1:5050:80"]
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: unless-stopped
+  api:
+    build: .
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://printhub:change-me@postgres:5432/printhub}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:1420}
+    ports: ["8000:8000"]
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: unless-stopped
+volumes: { pgdata: {} }

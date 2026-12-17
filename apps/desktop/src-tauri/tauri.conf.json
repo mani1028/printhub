@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PrintHub",
+  "version": "0.1.0",
+  "identifier": "in.printhub.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      { "label": "main", "title": "PrintHub — Free Printing & Internet Shop", "width": 1280, "height": 820, "minWidth": 360, "minHeight": 560 }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["msi", "nsis", "dmg", "app"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "category": "Business",
+    "shortDescription": "Free local-first printing and internet shop app",
+    "longDescription": "QR document intake over shop Wi-Fi, document manager and editor, print queue, internet-shop services, optional pricing and billing. Documents stay on the shop computer."
+  }
+}
