@@ -45,6 +45,9 @@ export type Settings = {
   ownerName: string;
   phone: string;
   address: string;
+  deviceName: string;
+  shopMode: boolean;
+  darkMode: boolean;
   pricingEnabled: boolean; // OFF by default at launch
   bwRate: number;
   colourRate: number;
@@ -74,6 +77,9 @@ export const defaultSettings: Settings = {
   ownerName: "",
   phone: "",
   address: "",
+  deviceName: "Office PC",
+  shopMode: false,
+  darkMode: false,
   pricingEnabled: false,
   bwRate: 2,
   colourRate: 10,

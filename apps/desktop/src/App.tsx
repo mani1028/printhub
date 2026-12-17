@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import {
   type DocItem, type Job, type JobStatus, type PrintOptions, type Settings,
@@ -16,24 +16,24 @@ const INK_MODES: { id: InkMode; label: string; hint: string }[] = [
 ];
 import { apiConfigured, storedProfile, register as apiRegister, login as apiLogin, signOutLocal, deleteAccount, listDevices, createPairingCode, revokeDevice, registerThisDevice, type DeviceInfo } from "./lib/api";
 import { inTauri, listPrinters, startServer, stopServer, serverStatus, saveDocument, printFile, type PrinterInfo, type ServerStatus } from "./lib/tauri";
+import { Modal } from "./components/Modal";
 
 const LS = { settings: "pb.settings", docs: "pb.docs", jobs: "pb.jobs", auth: "pb.auth", email: "pb.email" };
 const load = <T,>(k: string, fb: T): T => { try { const v = localStorage.getItem(k); return v ? { ...fb, ...JSON.parse(v) } : fb; } catch { return fb; } };
 const loadArr = <T,>(k: string): T[] => { try { return JSON.parse(localStorage.getItem(k) ?? "[]"); } catch { return []; } };
 
-type Page = "dashboard" | "documents" | "editor" | "queue" | "services" | "pricing" | "printers" | "settings" | "tools";
-const MAIN_NAV: { id: Page; label: string; icon: string }[] = [
-  { id: "dashboard", label: "Counter", icon: "⌂" },
-  { id: "queue", label: "Print list", icon: "☰" },
-  { id: "documents", label: "Files", icon: "▤" },
-  { id: "tools", label: "More", icon: "⋯" },
-  { id: "settings", label: "Settings", icon: "⚙" },
+type Page = "counter" | "queue" | "files" | "transfer" | "pdf" | "ink" | "devices" | "settings" | "shop";
+const MAIN_NAV: { id: Page; label: string; hint: string }[] = [
+  { id: "counter", label: "Counter", hint: "Receive, prepare and print" },
+  { id: "queue", label: "Print queue", hint: "Pending and completed jobs" },
+  { id: "files", label: "Files", hint: "Local documents" },
+  { id: "transfer", label: "Transfer", hint: "QR send and receive" },
+  { id: "pdf", label: "PDF tools", hint: "Edit and prepare documents" },
+  { id: "ink", label: "Ink saver", hint: "Optimize before printing" },
+  { id: "devices", label: "Devices", hint: "Linked PCs and printers" },
+  { id: "settings", label: "Settings", hint: "Account and preferences" },
 ];
-const PAGE_TITLES: Record<Page, string> = {
-  dashboard: "Counter", queue: "Print list", documents: "Files", tools: "More", settings: "Settings",
-  editor: "Edit PDF", services: "Shop services", pricing: "Billing", printers: "Printers",
-};
-const TOOL_PAGES: Page[] = ["editor", "services", "printers", "pricing"];
+const SHOP_NAV: { id: Page; label: string; hint: string } = { id: "shop", label: "Shop mode", hint: "Services, rates and reports" };
 const STATUS: Record<JobStatus, { label: string; cls: string }> = {
   received: { label: "New", cls: "blue" }, approved: { label: "Approved", cls: "blue" },
   printing: { label: "Printing", cls: "amber" }, ready: { label: "Ready", cls: "green" },
@@ -46,7 +46,7 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(() => load(LS.settings, defaultSettings));
   const [docs, setDocs] = useState<DocItem[]>(() => loadArr(LS.docs));
   const [jobs, setJobs] = useState<Job[]>(() => loadArr(LS.jobs));
-  const [page, setPage] = useState<Page>("dashboard");
+  const [page, setPage] = useState<Page>("counter");
   const [msg, setMsg] = useState(""); const [err, setErr] = useState("");
   useEffect(() => {
     if (!msg) return;
@@ -60,11 +60,15 @@ export default function App() {
   }, [err]);
   useEffect(() => {
     if (!authed || !settings.shopName) return;
-    if (page === "pricing" && !settings.pricingEnabled) setPage("settings");
-  }, [authed, settings.shopName, settings.pricingEnabled, page]);
+    if (page === "shop" && !settings.shopMode) setPage("settings");
+  }, [authed, settings.shopName, settings.shopMode, page]);
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", settings.darkMode);
+  }, [settings.darkMode]);
 
-  const pageTitle = PAGE_TITLES[page] ?? "PrintHub";
-  const navActive = (id: Page) => page === id || (id === "tools" && TOOL_PAGES.includes(page));
+  const navItems = settings.shopMode
+    ? [...MAIN_NAV.slice(0, 7), SHOP_NAV, MAIN_NAV[7]]
+    : MAIN_NAV;
 
   useEffect(() => { localStorage.setItem(LS.settings, JSON.stringify(settings)); }, [settings]);
   useEffect(() => { try { localStorage.setItem(LS.docs, JSON.stringify(docs)); } catch { /* large files: metadata kept in memory */ } }, [docs]);
@@ -100,43 +104,50 @@ export default function App() {
     });
     pdf.download(dataUrl, name);
   }
-  function queueDoc(doc: DocItem) {
+  function queueDoc(doc: DocItem, openQueue = false) {
     const job: Job = { id: uid(), token: newToken(), title: doc.name, kind: "print", docId: doc.id, status: "received", options: doc.options, pages: doc.pages, amount: quote(settings, doc.pages, doc.options), createdAt: Date.now() };
-    setJobs((j) => [job, ...j]); setPage("queue"); flash(`Queued as ${job.token}.`);
+    setJobs((j) => [job, ...j]);
+    flash(`Added to queue · token ${job.token}`);
+    if (openQueue) setPage("queue");
   }
   const setJob = (id: string, status: JobStatus) => setJobs((j) => j.map((x) => x.id === id ? { ...x, status } : x));
 
   if (!authed) return <Auth onDone={(em) => { setAuthed(true); setEmail(em); localStorage.setItem(LS.auth, "1"); localStorage.setItem(LS.email, em); }} />;
   if (!settings.shopName) return <ShopSetup settings={settings} patch={patch} />;
 
-  const today = jobs.filter((j) => new Date(j.createdAt).toDateString() === new Date().toDateString());
   const ctx = { settings, patch, docs, setDocs, jobs, setJobs, addFiles, addBytes, queueDoc, setJob, flash, fail, setPage, email };
 
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Main navigation">
         <div className="brand">PrintHub</div>
-        <div className="brandsub">Free for Xerox shops</div>
-        {MAIN_NAV.map((n) => (
-          <button key={n.id} type="button" className={"navbtn" + (navActive(n.id) ? " on" : "")} onClick={() => setPage(n.id)}>
-            <span aria-hidden>{n.icon}</span><span className="lbl">{n.label}</span>
+        <div className="brandsub">Printing & document workspace</div>
+        {navItems.map((n) => (
+          <button key={n.id} type="button" className={"navbtn" + (page === n.id ? " on" : "")} onClick={() => setPage(n.id)}>
+            <span>{n.label}</span>
+            <span className="nav-hint">{n.hint}</span>
           </button>
         ))}
-        <div className="sidefoot">{settings.shopName}<br /><span className="small">Files stay on this PC</span></div>
+        <div className="account-card">
+          <strong>{settings.deviceName || "This computer"}</strong>
+          <div className="row" style={{ marginTop: 6 }}>
+            <span className="pill green">Online</span>
+          </div>
+          <div className="small">{settings.shopName}</div>
+        </div>
       </aside>
       <main className="main">
-        <div className="mobile-top">{pageTitle}</div>
         {msg && <div className="toast ok" role="status">{msg}</div>}
         {err && <div className="toast error" role="alert">{err}</div>}
         {!inTauri && <div className="browser-hint">Preview mode — install the desktop app for customer QR and real printing.</div>}
-        {page === "dashboard" && <Dashboard {...ctx} today={today} />}
-        {page === "documents" && <Documents {...ctx} />}
-        {page === "tools" && <ToolsHub c={ctx} />}
-        {page === "editor" && <Editor {...ctx} />}
+        {page === "counter" && <CounterPage c={ctx} />}
         {page === "queue" && <Queue {...ctx} />}
-        {page === "services" && <Services {...ctx} />}
-        {page === "pricing" && <Pricing {...ctx} />}
-        {page === "printers" && <Printers {...ctx} />}
+        {page === "files" && <FilesPage {...ctx} />}
+        {page === "transfer" && <TransferPage c={ctx} />}
+        {page === "pdf" && <Editor {...ctx} />}
+        {page === "ink" && <InkPage c={ctx} />}
+        {page === "devices" && <DevicesPage {...ctx} />}
+        {page === "shop" && settings.shopMode && <ShopPage c={ctx} />}
         {page === "settings" && <SettingsPage {...ctx} onSignOut={() => { signOutLocal(); localStorage.removeItem(LS.auth); setAuthed(false); }} />}
       </main>
     </div>
@@ -149,7 +160,7 @@ type Ctx = {
   setJobs: React.Dispatch<React.SetStateAction<Job[]>>;
   addFiles: (f: FileList | File[], s?: DocItem["source"]) => Promise<void>;
   addBytes: (n: string, b: Uint8Array, s?: DocItem["source"]) => void;
-  queueDoc: (d: DocItem) => void; setJob: (id: string, s: JobStatus) => void;
+  queueDoc: (d: DocItem, openQueue?: boolean) => void; setJob: (id: string, s: JobStatus) => void;
   flash: (m: string) => void; fail: (e: unknown) => void; setPage: (p: Page) => void; email: string;
 };
 const Head = ({ title, sub }: { title: string; sub: string }) => (
@@ -185,119 +196,201 @@ function Auth({ onDone }: { onDone: (email: string) => void }) {
 }
 
 function ShopSetup({ settings, patch }: { settings: Settings; patch: (p: Partial<Settings>) => void }) {
-  const [f, setF] = useState({ shopName: "", ownerName: "", phone: "", address: "" });
+  const [f, setF] = useState({ shopName: "", ownerName: "", phone: "", address: "", deviceName: "Office PC", shopMode: false });
   return (
     <div className="authwrap"><div className="card authcard">
-      <h1>Set up your shop</h1><p className="muted">One minute. Printers are detected automatically in the next step. Everything is free.</p>
-      <div className="field"><label>Shop name *</label>
+      <h1>Welcome to PrintHub</h1><p className="muted">Free printing workspace. Set a name for this computer and your shop or office.</p>
+      <div className="field"><label>Display name for this computer</label>
+        <input value={f.deviceName} onChange={(e) => setF({ ...f, deviceName: e.target.value })} placeholder="Office PC" /></div>
+      <div className="field"><label>Shop or workspace name *</label>
         <input value={f.shopName} onChange={(e) => setF({ ...f, shopName: e.target.value })} placeholder="e.g. Sri Sai Xerox, Warangal" autoFocus /></div>
-      {(["ownerName", "phone", "address"] as const).map((k) => (
-        <div className="field" key={k}><label>{{ ownerName: "Owner name", phone: "Mobile", address: "Address (optional)" }[k]}</label>
-          <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} placeholder={k === "phone" ? "10-digit mobile" : ""} /></div>
+      {(["ownerName", "phone"] as const).map((k) => (
+        <div className="field" key={k}><label>{{ ownerName: "Your name (optional)", phone: "Mobile (optional)" }[k]}</label>
+          <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></div>
       ))}
-      <button className="btn" style={{ width: "100%" }} disabled={!f.shopName.trim()} onClick={() => patch({ ...settings, ...f })}>Start using PrintHub — free</button>
+      <label className="row" style={{ fontWeight: 500, color: "var(--text)", marginBottom: 14 }}>
+        <input type="checkbox" style={{ width: "auto", minHeight: 0 }} checked={f.shopMode}
+          onChange={(e) => setF({ ...f, shopMode: e.target.checked })} />
+        Printing shop mode (services, rates, cyber café tools)</label>
+      <button className="btn block" disabled={!f.shopName.trim()} onClick={() => patch({ ...settings, ...f })}>Continue</button>
     </div></div>
   );
 }
 
-function CounterQr({ c }: { c: Ctx }) {
+function useCustomerQr(c: Ctx) {
   const s = c.settings;
   const [srv, setSrv] = useState<ServerStatus | null>(null);
   const [qr, setQr] = useState("");
   useEffect(() => { if (inTauri) serverStatus().then(setSrv).catch(() => {}); }, []);
-  useEffect(() => { if (srv?.url) QRCode.toDataURL(srv.url, { width: 200, margin: 1 }).then(setQr).catch(() => {}); }, [srv?.url]);
+  useEffect(() => { if (srv?.url) QRCode.toDataURL(srv.url, { width: 240, margin: 1 }).then(setQr).catch(() => {}); }, [srv?.url]);
   async function toggle() {
     if (!inTauri) { c.flash("Install the desktop app to turn on customer QR uploads."); return; }
     try {
-      if (srv?.running) { setSrv(await stopServer()); c.flash("Customer QR stopped."); }
+      if (srv?.running) { setSrv(await stopServer()); c.flash("Receive mode stopped."); }
       else {
         const st = await startServer({ port: s.serverPort, token: s.serverToken, shopName: s.shopName, pricingEnabled: s.pricingEnabled, bwRate: s.bwRate, colourRate: s.colourRate, minimumOrder: s.minimumOrder });
-        setSrv(st); c.flash("Customer QR is on — print the code for your counter.");
+        setSrv(st); c.flash("Receive mode on — show the QR to customers.");
       }
     } catch (e) { c.fail(e); }
   }
+  return { srv, qr, toggle };
+}
+
+function ReceiveQrPanel({ c }: { c: Ctx }) {
+  const { srv, qr, toggle } = useCustomerQr(c);
   return (
-    <div className="hero-card">
-      <div className="spread">
-        <div>
-          <h2 style={{ margin: 0 }}>Customer QR</h2>
-          <p className="small muted" style={{ margin: "6px 0 0" }}>Phone on same Wi‑Fi · no app for customer</p>
-        </div>
-        <span className={"pill " + (srv?.running ? "green" : "")}>{srv?.running ? "ON" : "OFF"}</span>
+    <>
+      <p className="small muted">Same Wi‑Fi as this PC · customer needs no app</p>
+      <div className="row" style={{ margin: "12px 0" }}>
+        <span className={"pill " + (srv?.running ? "green" : "")}>{srv?.running ? "Receiving" : "Off"}</span>
       </div>
-      <div className="row" style={{ marginTop: 14 }}>
-        <button type="button" className="btn big" onClick={toggle}>{srv?.running ? "Stop QR" : "Start customer QR"}</button>
-        <button type="button" className="btn secondary" onClick={() => c.setPage("settings")}>Setup help</button>
-      </div>
-      {srv?.running && qr && (
-        <div className="qr-row">
-          <img src={qr} alt="Customer scan QR" width={180} height={180} />
-          <p className="small muted">Stick this near the counter. Customer scans → uploads → you see token in Print list.</p>
-        </div>
-      )}
-    </div>
+      <button type="button" className="btn block" onClick={toggle}>{srv?.running ? "Stop receiving" : "Start receive (QR)"}</button>
+      {srv?.running && qr && <img src={qr} alt="Customer QR" width="100%" style={{ maxWidth: 260, marginTop: 14, borderRadius: 8 }} />}
+    </>
   );
 }
 
-function ToolsHub({ c }: { c: Ctx }) {
-  const items: { page: Page; title: string; desc: string }[] = [
-    { page: "editor", title: "Edit PDF", desc: "Rotate, merge, passport sheet, compress" },
-    { page: "printers", title: "Printers", desc: "See printers on this computer" },
-    { page: "services", title: "Shop services", desc: "Photocopy, scan, lamination, browsing timer" },
-  ];
-  if (c.settings.pricingEnabled) items.push({ page: "pricing", title: "Billing & rates", desc: "₹ per page and daily totals" });
-  return (<>
-    <Head title="More tools" sub="Optional — most shops only need Counter, Print list, and Files." />
-    <div className="grid tool-grid">
-      {items.map((t) => (
-        <button key={t.page} type="button" className="card tool-card" onClick={() => c.setPage(t.page)}>
-          <strong>{t.title}</strong>
-          <span className="small muted">{t.desc}</span>
-        </button>
-      ))}
-    </div>
-    <button type="button" className="btn secondary" style={{ marginTop: 16 }} onClick={() => c.setPage("dashboard")}>← Back to Counter</button>
-  </>);
-}
+function CounterPage({ c }: { c: Ctx }) {
+  const [sel, setSel] = useState("");
+  const [receiveOpen, setReceiveOpen] = useState(false);
+  const [printer, setPrinter] = useState("");
+  const [drag, setDrag] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const doc = c.docs.find((d) => d.id === sel) ?? c.docs[0];
+  useEffect(() => { if (c.docs[0] && !sel) setSel(c.docs[0].id); }, [c.docs, sel]);
+  const active = c.jobs.filter((j) => !["collected", "cancelled"].includes(j.status)).slice(0, 8);
 
-function Dashboard(c: Ctx & { today: Job[] }) {
-  const pending = c.jobs.filter((j) => ["received", "approved", "printing", "ready"].includes(j.status));
-  const needAction = c.jobs.filter((j) => ["received", "approved", "printing"].includes(j.status));
   return (<>
-    <Head title={c.settings.shopName} sub="Today at the counter" />
-    <div className="stat-row">
-      <div className="stat-chip"><span className="stat-num">{c.today.length}</span><span className="small muted">Today</span></div>
-      <div className="stat-chip"><span className="stat-num">{needAction.length}</span><span className="small muted">To do</span></div>
-      <div className="stat-chip"><span className="stat-num">{c.docs.length}</span><span className="small muted">Files</span></div>
-    </div>
-    <CounterQr c={c} />
-  {pending.length === 0 ? (
-      <div className="card empty-steps">
-        <h2 style={{ marginTop: 0 }}>How it works</h2>
-        <ol className="steps-list">
-          <li><strong>Start customer QR</strong> above (desktop app).</li>
-          <li>Customer scans and sends the file from their phone.</li>
-          <li>Open <button type="button" className="linkish" onClick={() => c.setPage("queue")}>Print list</button> → Approve → Print → Ready.</li>
-        </ol>
-        <button type="button" className="btn secondary" onClick={() => c.setPage("documents")}>Or add a file from this PC</button>
-      </div>
-    ) : (
-      <div className="card">
-        <div className="spread"><h2 style={{ margin: 0 }}>Active jobs</h2>
-          <button type="button" className="btn small" onClick={() => c.setPage("queue")}>Open print list</button></div>
-        <div style={{ marginTop: 12 }}>
-          {pending.slice(0, 6).map((j) => (
-            <div className="job-card" key={j.id}>
-              <div className="spread">
-                <strong className="token-sm">{j.token}</strong>
-                <span className={"pill " + STATUS[j.status].cls}>{STATUS[j.status].label}</span>
-              </div>
-              <div className="small">{j.title}</div>
-            </div>
+    <Head title={c.settings.shopName} sub="Receive · preview · print — without leaving this screen" />
+    <div className="workspace" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+      onDrop={(e) => { e.preventDefault(); setDrag(false); c.addFiles(e.dataTransfer.files); }}>
+      <div className={"panel" + (drag ? " drop over" : "")}>
+        <div className="panel-head">Incoming</div>
+        <div className="panel-body">
+          <button type="button" className="btn block" style={{ marginBottom: 10 }} onClick={() => setReceiveOpen(true)}>Receive files</button>
+          <button type="button" className="btn secondary block" style={{ marginBottom: 12 }} onClick={() => input.current?.click()}>Add from this PC</button>
+          <input ref={input} type="file" multiple accept=".pdf,.jpg,.jpeg,.png" hidden onChange={(e) => e.target.files && c.addFiles(e.target.files)} />
+          {c.docs.length === 0 && <p className="small muted">No files yet. Receive by QR or add above.</p>}
+          {c.docs.map((d) => (
+            <button key={d.id} type="button" className={"file-item" + (doc?.id === d.id ? " on" : "")} onClick={() => setSel(d.id)}>
+              <div className="small"><strong>{d.name}</strong></div>
+              <div className="small muted">{d.pages} pg · {fmtSize(d.size)} · {d.source}</div>
+            </button>
           ))}
         </div>
       </div>
+      <div className="panel">
+        <div className="panel-head">Preview</div>
+        <div className="panel-body">
+          {!doc && <p className="muted">Select a file to preview.</p>}
+          {doc && (doc.mime.startsWith("image")
+            ? <img className="preview" src={doc.dataUrl} alt={doc.name} />
+            : <iframe className="preview" src={doc.dataUrl} title={doc.name} />)}
+        </div>
+      </div>
+      <div className="panel">
+        <div className="panel-head">Print</div>
+        <div className="panel-body">
+          {!doc && <p className="muted">Choose a document first.</p>}
+          {doc && <>
+            <div className="field"><label>Printer</label>
+              <input value={printer} onChange={(e) => setPrinter(e.target.value)} placeholder="Default printer" /></div>
+            <OptionsEditor o={doc.options} pricing={c.settings.pricingEnabled}
+              onChange={(o) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: o } : y))} />
+            {c.settings.pricingEnabled && <p className="small"><strong>₹{quote(c.settings, doc.pages, doc.options)}</strong></p>}
+            <button type="button" className="btn block" style={{ marginTop: 12 }} onClick={() => c.queueDoc(doc, true)}>Add to print queue</button>
+            <button type="button" className="btn secondary block" style={{ marginTop: 8 }} onClick={() => c.setPage("pdf")}>Open PDF tools</button>
+            <button type="button" className="btn secondary block" style={{ marginTop: 8 }} onClick={() => c.setPage("ink")}>Ink saver</button>
+          </>}
+        </div>
+      </div>
+    </div>
+    <div className="queue-dock">
+      <div className="spread queue-dock-head">
+        <span>Print queue</span>
+        <button type="button" className="btn small secondary" onClick={() => c.setPage("queue")}>Open full queue</button>
+      </div>
+      {active.length === 0 && <p className="small muted">No active jobs.</p>}
+      <div className="queue-strip">
+        {active.map((j) => (
+          <div key={j.id} className="queue-chip">
+            <div className="token-sm">{j.token}</div>
+            <div className="small muted">{j.title}</div>
+            <span className={"pill " + STATUS[j.status].cls}>{STATUS[j.status].label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+    <Modal open={receiveOpen} title="Receive files (QR)" onClose={() => setReceiveOpen(false)}>
+      <ReceiveQrPanel c={c} />
+    </Modal>
+  </>);
+}
+
+function TransferPage({ c }: { c: Ctx }) {
+  const [pairOpen, setPairOpen] = useState(false);
+  const [pair, setPair] = useState<{ code: string; qr_payload: string } | null>(null);
+  const [pairQr, setPairQr] = useState("");
+  useEffect(() => { if (pair) QRCode.toDataURL(pair.qr_payload, { width: 220, margin: 1 }).then(setPairQr).catch(() => {}); }, [pair]);
+  return (<>
+    <Head title="Transfer" sub="Customer uploads and link another computer to your account." />
+    <div className="grid two">
+      <div className="card">
+        <h2>Customer upload (QR)</h2>
+        <ReceiveQrPanel c={c} />
+      </div>
+      <div className="card">
+        <h2>Link another computer</h2>
+        <p className="small muted">Pair a second shop PC or office laptop to the same account.</p>
+        <button type="button" className="btn" onClick={async () => {
+          try { setPair(await createPairingCode()); setPairOpen(true); } catch (e) { c.fail(e); }
+        }}>Show pairing QR</button>
+        <p className="small muted" style={{ marginTop: 12 }}>Transfer history is stored locally on each device.</p>
+      </div>
+    </div>
+    <Modal open={pairOpen} title="Link computer" onClose={() => setPairOpen(false)}>
+      {pairQr && <img src={pairQr} alt="Pairing" width="100%" style={{ maxWidth: 240 }} />}
+      {pair && <p className="small">Or enter code: <code>{pair.code}</code></p>}
+    </Modal>
+  </>);
+}
+
+function InkPage({ c }: { c: Ctx }) {
+  const [sel, setSel] = useState("");
+  const doc = c.docs.find((d) => d.id === sel) ?? c.docs[0];
+  const pdfs = c.docs.filter((d) => d.mime === "application/pdf" || /\.pdf$/i.test(d.name));
+  return (<>
+    <Head title="Ink saver" sub="Compare original vs optimized before printing. Estimates only — verify on your printer." />
+    {pdfs.length === 0 && <div className="notice">Add a PDF under Files or Counter first.</div>}
+    {pdfs.length > 0 && (
+      <div className="field" style={{ maxWidth: 480 }}>
+        <label>Document</label>
+        <select value={doc?.id ?? ""} onChange={(e) => setSel(e.target.value)}>
+          {pdfs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+      </div>
     )}
+    {doc && <InkSaverPanel c={c} doc={doc} open />}
+  </>);
+}
+
+function ShopPage({ c }: { c: Ctx }) {
+  const [tab, setTab] = useState<"services" | "billing">("services");
+  return (<>
+    <Head title="Shop mode" sub="Optional services and billing for printing shops — hidden when shop mode is off." />
+    <div className="seg" style={{ maxWidth: 360, marginBottom: 16 }}>
+      <button type="button" className={tab === "services" ? "on" : ""} onClick={() => setTab("services")}>Services</button>
+      <button type="button" className={tab === "billing" ? "on" : ""} onClick={() => setTab("billing")}>Billing</button>
+    </div>
+    {tab === "services" ? <Services {...c} embedded /> : <Pricing {...c} embedded />}
+  </>);
+}
+
+function DevicesPage(c: Ctx) {
+  return (<>
+    <Head title="Devices" sub="Printers on this computer and other PCs linked to your account." />
+    <Printers {...c} embedded />
+    <MyDevices c={c} embedded />
   </>);
 }
 
@@ -318,7 +411,7 @@ function OptionsEditor({ o, onChange, pricing }: { o: PrintOptions; onChange: (o
   </div>);
 }
 
-function Documents(c: Ctx) {
+function FilesPage(c: Ctx) {
   const [sel, setSel] = useState<string>(""); const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const doc = c.docs.find((d) => d.id === sel) ?? c.docs[0];
@@ -350,7 +443,7 @@ function Documents(c: Ctx) {
         <div className="row" style={{ marginTop: 12 }}>
           <button className="btn" onClick={() => c.queueDoc(doc)}>Send to print queue</button>
           <button className="btn secondary" onClick={() => pdf.download(doc.dataUrl, doc.name)}>Download / export</button>
-          <button className="btn secondary" onClick={() => c.setPage("editor")}>Open in editor</button>
+          <button className="btn secondary" onClick={() => c.setPage("pdf")}>Open PDF tools</button>
         </div>
       </div>}
     </div>
@@ -366,8 +459,8 @@ function Editor(c: Ctx) {
   const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); c.flash("Done — edited file added to Documents and downloaded. Original unchanged."); } catch (e) { c.fail(e); } finally { setBusy(false); } };
   const base = (n: string) => n.replace(/\.[^.]+$/, "");
   return (<>
-    <Head title="Document Editor" sub="Edit inside the app. Original stays unchanged; export only when needed." />
-    {c.docs.length === 0 && <div className="notice">Add a document first (Documents tab), then edit it here.</div>}
+    <Head title="PDF tools" sub="Merge, split, rotate, passport layout — original file stays unchanged." />
+    {c.docs.length === 0 && <div className="notice">Add a document under Files or Counter first.</div>}
     {doc && <div className="grid two" style={{ alignItems: "start" }}>
       <div className="card"><h2>Document</h2>
         <div className="field"><label>Select document</label>
@@ -404,7 +497,7 @@ function Editor(c: Ctx) {
 }
 
 /** Optional, collapsed by default. Default mode Standard = original untouched. */
-function InkSaverPanel({ c, doc }: { c: Ctx; doc: DocItem }) {
+function InkSaverPanel({ c, doc, open }: { c: Ctx; doc: DocItem; open?: boolean }) {
   const [mode, setMode] = useState<InkMode>("standard");
   const [strength, setStrength] = useState(50);
   const [grey, setGrey] = useState(false);
@@ -430,9 +523,9 @@ function InkSaverPanel({ c, doc }: { c: Ctx; doc: DocItem }) {
     } catch (e) { c.fail(e); } finally { setBusy(false); }
   }
   return (
-    <details className="card" style={{ marginTop: 16 }}>
-      <summary style={{ cursor: "pointer", fontWeight: 700, color: "var(--navy)" }}>
-        Ink saver (optional) <span className="muted small" style={{ fontWeight: 400 }}>— reduce background/colour ink, text preserved. Off unless you use it.</span>
+    <details className="card" style={{ marginTop: 16 }} open={open}>
+      <summary style={{ cursor: "pointer", fontWeight: 700, color: "var(--text)" }}>
+        Ink saver {open ? "" : <span className="muted small" style={{ fontWeight: 400 }}>— optional</span>}
       </summary>
       <div style={{ marginTop: 14 }}>
         {!isPdf && <p className="muted small">Select a PDF document above to use ink saver.</p>}
@@ -514,7 +607,7 @@ function Queue(c: Ctx) {
     <div className="card" style={{ marginBottom: 16 }}><div className="row">
       <div style={{ minWidth: 240, flex: 1 }}><label>Printer (blank = default)</label>
         <input value={printer} onChange={(e) => setPrinter(e.target.value)} placeholder="Default printer" /></div>
-      <button className="btn secondary" onClick={() => c.setPage("printers")}>Detect printers</button>
+      <button className="btn secondary" onClick={() => c.setPage("devices")}>Devices</button>
     </div></div>
     <div className="card">
       {c.jobs.length === 0 && <p className="muted empty-hint">Queue is empty. Add a document or let a customer scan your shop QR.</p>}
@@ -545,7 +638,7 @@ function Queue(c: Ctx) {
   </>);
 }
 
-function Services(c: Ctx) {
+function Services(c: Ctx & { embedded?: boolean }) {
   const [qty, setQty] = useState<Record<string, number>>({});
   const [timerOn, setTimerOn] = useState(false); const [secs, setSecs] = useState(0);
   useEffect(() => { if (!timerOn) return; const t = setInterval(() => setSecs((s) => s + 1), 1000); return () => clearInterval(t); }, [timerOn]);
@@ -557,7 +650,7 @@ function Services(c: Ctx) {
     c.setJobs((j) => [job, ...j]); c.flash(`${s.name} job ${job.token} added to queue.`);
   }
   return (<>
-    <Head title="Internet Shop Services" sub="Optional modules for cyber café / internet centre work. Enable only what your shop offers." />
+    {!c.embedded && <Head title="Internet Shop Services" sub="Optional modules for cyber café / internet centre work. Enable only what your shop offers." />}
     <div className="grid two">
       {c.settings.services.map((s) => (
         <div className="card" key={s.id}>
@@ -583,7 +676,7 @@ function Services(c: Ctx) {
   </>);
 }
 
-function Pricing(c: Ctx) {
+function Pricing(c: Ctx & { embedded?: boolean }) {
   const s = c.settings;
   const num = (k: "bwRate" | "colourRate" | "bwDuplexRate" | "colourDuplexRate" | "minimumOrder", label: string) => (
     <div className="field"><label>{label}</label>
@@ -592,7 +685,7 @@ function Pricing(c: Ctx) {
   const today = c.jobs.filter((j) => new Date(j.createdAt).toDateString() === new Date().toDateString() && j.status !== "cancelled");
   const month = c.jobs.filter((j) => { const d = new Date(j.createdAt), n = new Date(); return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear() && j.status !== "cancelled"; });
   return (<>
-    <Head title="Pricing & Billing" sub="Optional. Start without pricing — turn it on only if your shop wants in-app rates and billing." />
+    {!c.embedded && <Head title="Pricing & Billing" sub="Optional. Start without pricing — turn it on only if your shop wants in-app rates and billing." />}
     <div className="card" style={{ marginBottom: 16 }}><div className="spread">
       <div><h2 style={{ margin: 0 }}>Enable pricing & billing</h2>
         <div className="muted small">{s.pricingEnabled ? "Customers see prices; billing and reports show amounts." : "OFF: no prices anywhere. Just upload, view, download, edit, print."}</div></div>
@@ -619,7 +712,7 @@ function Pricing(c: Ctx) {
   </>);
 }
 
-function Printers(c: Ctx) {
+function Printers(c: Ctx & { embedded?: boolean }) {
   const [list, setList] = useState<PrinterInfo[]>([]); const [busy, setBusy] = useState(false);
   async function detect() {
     setBusy(true);
@@ -629,8 +722,8 @@ function Printers(c: Ctx) {
   }
   useEffect(() => { detect(); /* eslint-disable-next-line */ }, []);
   return (<>
-    <Head title="Printers" sub="Detected from this computer (Windows spooler / macOS CUPS). Existing printers only — no new hardware." />
-    <div className="card">
+    {!c.embedded && <Head title="Printers" sub="Detected from this computer (Windows spooler / macOS CUPS). Existing printers only — no new hardware." />}
+    <div className={c.embedded ? "card" : "card"}>
       <div className="spread"><h2 style={{ margin: 0 }}>Connected printers</h2>
         <button className="btn secondary" disabled={busy} onClick={detect}>{busy ? "Detecting…" : "Detect again"}</button></div>
       {!inTauri && <div className="notice" style={{ margin: "12px 0" }}>Browser review mode — showing samples. Real detection runs in the installed Windows/macOS app.</div>}
@@ -647,55 +740,31 @@ function Printers(c: Ctx) {
 
 function SettingsPage(c: Ctx & { onSignOut: () => void }) {
   const s = c.settings;
-  const [srv, setSrv] = useState<ServerStatus | null>(null);
-  const [qr, setQr] = useState("");
-  useEffect(() => { if (inTauri) serverStatus().then(setSrv).catch(() => {}); }, []);
-  useEffect(() => { if (srv?.url) QRCode.toDataURL(srv.url, { width: 260, margin: 1 }).then(setQr).catch(() => {}); }, [srv?.url]);
-  async function toggleServer() {
-    if (!inTauri) { c.flash("Install the desktop app to start the customer QR server."); return; }
-    try {
-      if (srv?.running) { setSrv(await stopServer()); c.flash("Customer QR stopped."); }
-      else {
-        const st = await startServer({ port: s.serverPort, token: s.serverToken, shopName: s.shopName, pricingEnabled: s.pricingEnabled, bwRate: s.bwRate, colourRate: s.colourRate, minimumOrder: s.minimumOrder });
-        setSrv(st); c.flash("Customer QR is on — print the code for your counter.");
-      }
-    } catch (e) { c.fail(e); }
-  }
   const field = (k: "shopName" | "ownerName" | "phone" | "address", label: string) => (
     <div className="field"><label>{label}</label><input value={s[k]} onChange={(e) => c.patch({ [k]: e.target.value })} /></div>
   );
   return (<>
-    <Head title="Settings" sub="Shop profile, QR upload server, pricing, retention and account." />
+    <Head title="Settings" sub="Profile, privacy, appearance and account." />
     <div className="grid two" style={{ alignItems: "start" }}>
-      <div className="card"><h2>Shop profile</h2>{field("shopName", "Shop name")}{field("ownerName", "Owner")}{field("phone", "Mobile")}{field("address", "Address")}
-        <h2 style={{ marginTop: 18 }}>Pricing</h2>
-        <div className="spread"><span>Enable pricing & billing</span>
-          <Toggle label="Pricing" on={s.pricingEnabled} onChange={(v) => c.patch({ pricingEnabled: v })} /></div>
-        <div className="field" style={{ marginTop: 14 }}><label>Auto-delete documents after (days)</label>
+      <div className="card"><h2>Workspace</h2>
+        <div className="field"><label>Computer name</label>
+          <input value={s.deviceName} onChange={(e) => c.patch({ deviceName: e.target.value })} /></div>
+        {field("shopName", "Shop / workspace name")}{field("ownerName", "Owner")}{field("phone", "Mobile")}{field("address", "Address")}
+        <div className="spread" style={{ marginTop: 14 }}><span>Printing shop mode</span>
+          <Toggle label="Shop mode" on={s.shopMode} onChange={(v) => c.patch({ shopMode: v })} /></div>
+        <p className="small muted">Shop mode shows services and billing in the sidebar.</p>
+        <div className="field" style={{ marginTop: 14 }}><label>Auto-delete files after (days)</label>
           <input type="number" min={0} value={s.retentionDays} onChange={(e) => c.patch({ retentionDays: Math.max(0, Number(e.target.value) || 0) })} /></div>
+        <p className="small muted">Customer QR receive: use <button type="button" className="linkish" onClick={() => c.setPage("transfer")}>Transfer</button> or Counter → Receive files.</p>
       </div>
-      <div className="card"><h2>Customer QR upload (shop Wi-Fi)</h2>
-        <p className="small muted">Customers scan the QR on your counter, upload from their phone over the same Wi-Fi — no login, file comes directly to this computer, never to the cloud.</p>
-        {!inTauri && <div className="notice">Browser review mode: the local server runs only in the installed desktop app.</div>}
-        <div className="field"><label>Port</label><input type="number" value={s.serverPort} onChange={(e) => c.patch({ serverPort: Number(e.target.value) || 8791 })} /></div>
-        <div className="row">
-          <button className="btn" disabled={!inTauri} onClick={toggleServer}>{srv?.running ? "Stop server" : "Start QR server"}</button>
-          <button className="btn secondary" onClick={() => c.patch({ serverToken: Math.random().toString(36).slice(2, 10) })}>New QR token</button>
-        </div>
-        {srv?.running && <div style={{ marginTop: 14 }}>
-          <div className="pill green">Running</div> <span className="small">{srv.url}</span>
-          {qr && <div><img src={qr} alt="Shop QR code" width={220} height={220} /></div>}
-          <p className="small muted">Print this QR for the counter. If the computer's IP address changes, the QR breaks — set a DHCP reservation/static IP, or reprint after restarting the server.</p>
-        </div>}
-        <h3 style={{ marginTop: 16 }}>Setup checklist</h3>
-        <ul className="small muted" style={{ paddingLeft: 18, margin: 0 }}>
-          <li>Phone and this computer on the same Wi-Fi network</li>
-          <li>Router AP/client isolation OFF (or use PC hotspot)</li>
-          <li>Allow PrintHub in Windows Firewall / macOS firewall prompt</li>
-          <li>Static IP / DHCP reservation for this computer</li>
-        </ul>
+      <div className="card"><h2>Appearance</h2>
+        <div className="spread"><span>Dark mode</span>
+          <Toggle label="Dark mode" on={s.darkMode} onChange={(v) => c.patch({ darkMode: v })} /></div>
+        {s.shopMode && <div className="spread" style={{ marginTop: 18 }}><span>Enable pricing (₹)</span>
+          <Toggle label="Pricing" on={s.pricingEnabled} onChange={(v) => c.patch({ pricingEnabled: v })} /></div>}
+        <div className="field" style={{ marginTop: 14 }}><label>QR server port</label>
+          <input type="number" value={s.serverPort} onChange={(e) => c.patch({ serverPort: Number(e.target.value) || 8791 })} /></div>
       </div>
-      <MyDevices c={c} />
       <div className="card"><h2>Account</h2>
         <p className="small muted">Signed in as <strong>{c.email || "local test mode"}</strong>. Free account; works offline after first login. Server holds account + linked-device registration only.</p>
         <div className="row">
@@ -712,7 +781,7 @@ function SettingsPage(c: Ctx & { onSignOut: () => void }) {
   </>);
 }
 
-function MyDevices({ c }: { c: Ctx }) {
+function MyDevices({ c, embedded }: { c: Ctx; embedded?: boolean }) {
   const [devs, setDevs] = useState<DeviceInfo[]>([]);
   const [pair, setPair] = useState<{ code: string; qr_payload: string } | null>(null);
   const [qr, setQr] = useState("");
@@ -720,8 +789,9 @@ function MyDevices({ c }: { c: Ctx }) {
   const load = () => { if (signedIn) listDevices().then(setDevs).catch((e) => c.fail(e)); };
   useEffect(load, []);
   useEffect(() => { if (pair) QRCode.toDataURL(pair.qr_payload, { width: 200, margin: 1 }).then(setQr).catch(() => {}); }, [pair]);
-  return (
-    <div className="card"><h2>My Devices</h2>
+  const wrap = (children: ReactNode) => embedded ? <>{children}</> : <div className="card">{children}</div>;
+  return wrap(<>
+      <h2>Linked computers</h2>
       <p className="small muted">One account, many computers. Link a new computer with a pairing QR (like WhatsApp linked devices) — documents stay on each computer.</p>
       {!signedIn && <div className="notice">Sign in with your account (not test mode) to see and link devices.</div>}
       {signedIn && <>
@@ -741,6 +811,5 @@ function MyDevices({ c }: { c: Ctx }) {
           <code style={{ wordBreak: "break-all" }}>{pair.code}</code>
         </div>}
       </>}
-    </div>
-  );
+  </>);
 }

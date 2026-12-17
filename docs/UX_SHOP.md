@@ -1,31 +1,29 @@
-# PrintHub — Xerox shop UI (simple counter-first)
+# PrintHub desktop UX
 
-## Who uses it
-Shop owner or assistant at the counter, often busy, may use a phone-sized window on a small PC.
+## Audience
+Printing shops, offices, and individuals — one app, **shop mode off** by default for simple personal/office use.
 
-## One mental model
-**Customer sends file → You print → Customer collects token.**
+## Sidebar (no “More” bucket)
+| Page | Role |
+|------|------|
+| Counter | 3-panel workspace: incoming · preview · print + queue strip |
+| Print queue | Full job list, approve, print, history |
+| Files | Library, search by scroll, preview, delete |
+| Transfer | Customer QR + link another PC (modals) |
+| PDF tools | Merge, split, rotate, passport, compress |
+| Ink saver | Full-page optimizer with preview |
+| Devices | Local printers + linked computers |
+| Shop mode | *Only if enabled* — services + billing |
+| Settings | Workspace, dark mode, privacy, account |
 
-Everything else is optional.
+## Counter (main screen)
+Left: Receive (modal QR) + file list · Center: preview · Right: print options + queue actions · Bottom: active queue chips.
 
-## Navigation (5 items only)
-| Screen | Purpose |
-|--------|---------|
-| **Counter** | Today’s status, customer QR, jobs needing action |
-| **Print list** | Approve → Print → Ready → Collected |
-| **Files** | All PDFs/photos, add from USB, send to print |
-| **More** | Editor, cyber café services, printers, billing (optional) |
-| **Settings** | Shop name, QR server, pricing on/off, account |
+## Visual system
+- Primary `#2563EB`, background `#F8FAFC`, text `#0F172A`, Inter font
+- Optional dark mode (Settings)
+- Modals for QR receive and device pairing
+- No subscription banners or vanity KPI dashboards
 
-## Default launch experience
-- Pricing **off** — no ₹ on screen until the shop turns it on.
-- **No** editor, services, or billing in the main sidebar.
-- Counter shows **3 steps** when empty: Start QR → Customer uploads → Print from list.
-
-## Customer phone (separate page, not this app)
-Upload → options → token. No login. Same Wi‑Fi as shop PC.
-
-## What we deliberately hide
-- Ink saver (inside Editor, collapsed).
-- Multi-device pairing (Settings, bottom).
-- Revenue cards (only when pricing is on).
+## Shop mode
+Toggle at setup or Settings. When off: no shop services, no ₹. When on: **Shop mode** nav item appears.
