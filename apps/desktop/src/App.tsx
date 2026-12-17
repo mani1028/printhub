@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
   type DocItem, type Job, type JobStatus, type PrintOptions, type Settings,
@@ -21,17 +21,23 @@ const LS = { settings: "pb.settings", docs: "pb.docs", jobs: "pb.jobs", auth: "p
 const load = <T,>(k: string, fb: T): T => { try { const v = localStorage.getItem(k); return v ? { ...fb, ...JSON.parse(v) } : fb; } catch { return fb; } };
 const loadArr = <T,>(k: string): T[] => { try { return JSON.parse(localStorage.getItem(k) ?? "[]"); } catch { return []; } };
 
-type Page = "dashboard" | "documents" | "editor" | "queue" | "services" | "pricing" | "printers" | "settings";
-const NAV: { id: Page; label: string; icon: string }[] = [
-  { id: "dashboard", label: "Dashboard", icon: "▦" }, { id: "documents", label: "Documents", icon: "▤" },
-  { id: "editor", label: "Editor", icon: "✎" }, { id: "queue", label: "Print Queue", icon: "☰" },
-  { id: "services", label: "Services", icon: "✦" }, { id: "pricing", label: "Pricing", icon: "₹" },
-  { id: "printers", label: "Printers", icon: "⎙" }, { id: "settings", label: "Settings", icon: "⚙" },
+type Page = "dashboard" | "documents" | "editor" | "queue" | "services" | "pricing" | "printers" | "settings" | "tools";
+const MAIN_NAV: { id: Page; label: string; icon: string }[] = [
+  { id: "dashboard", label: "Counter", icon: "⌂" },
+  { id: "queue", label: "Print list", icon: "☰" },
+  { id: "documents", label: "Files", icon: "▤" },
+  { id: "tools", label: "More", icon: "⋯" },
+  { id: "settings", label: "Settings", icon: "⚙" },
 ];
+const PAGE_TITLES: Record<Page, string> = {
+  dashboard: "Counter", queue: "Print list", documents: "Files", tools: "More", settings: "Settings",
+  editor: "Edit PDF", services: "Shop services", pricing: "Billing", printers: "Printers",
+};
+const TOOL_PAGES: Page[] = ["editor", "services", "printers", "pricing"];
 const STATUS: Record<JobStatus, { label: string; cls: string }> = {
-  received: { label: "Received", cls: "blue" }, approved: { label: "Approved", cls: "blue" },
+  received: { label: "New", cls: "blue" }, approved: { label: "Approved", cls: "blue" },
   printing: { label: "Printing", cls: "amber" }, ready: { label: "Ready", cls: "green" },
-  collected: { label: "Collected", cls: "" }, failed: { label: "Failed", cls: "red" }, cancelled: { label: "Cancelled", cls: "red" },
+  collected: { label: "Done", cls: "" }, failed: { label: "Failed", cls: "red" }, cancelled: { label: "Cancelled", cls: "red" },
 };
 
 export default function App() {
@@ -57,11 +63,8 @@ export default function App() {
     if (page === "pricing" && !settings.pricingEnabled) setPage("settings");
   }, [authed, settings.shopName, settings.pricingEnabled, page]);
 
-  const navItems = useMemo(
-    () => NAV.filter((n) => (n.id === "pricing" ? settings.pricingEnabled : true)),
-    [settings.pricingEnabled],
-  );
-  const pageTitle = navItems.find((n) => n.id === page)?.label ?? "PrintHub";
+  const pageTitle = PAGE_TITLES[page] ?? "PrintHub";
+  const navActive = (id: Page) => page === id || (id === "tools" && TOOL_PAGES.includes(page));
 
   useEffect(() => { localStorage.setItem(LS.settings, JSON.stringify(settings)); }, [settings]);
   useEffect(() => { try { localStorage.setItem(LS.docs, JSON.stringify(docs)); } catch { /* large files: metadata kept in memory */ } }, [docs]);
@@ -113,20 +116,22 @@ export default function App() {
     <div className="shell">
       <aside className="sidebar" aria-label="Main navigation">
         <div className="brand">PrintHub</div>
-        <div className="brandsub">Free · Local-first<br />{settings.shopName}</div>
-        {navItems.map((n) => (
-          <button key={n.id} className={"navbtn" + (page === n.id ? " on" : "")} onClick={() => setPage(n.id)}>
+        <div className="brandsub">Free for Xerox shops</div>
+        {MAIN_NAV.map((n) => (
+          <button key={n.id} type="button" className={"navbtn" + (navActive(n.id) ? " on" : "")} onClick={() => setPage(n.id)}>
             <span aria-hidden>{n.icon}</span><span className="lbl">{n.label}</span>
           </button>
         ))}
-        <div className="sidefoot">{email || "Local account"}<br />Documents stay on this computer.</div>
+        <div className="sidefoot">{settings.shopName}<br /><span className="small">Files stay on this PC</span></div>
       </aside>
       <main className="main">
         <div className="mobile-top">{pageTitle}</div>
         {msg && <div className="toast ok" role="status">{msg}</div>}
         {err && <div className="toast error" role="alert">{err}</div>}
+        {!inTauri && <div className="browser-hint">Preview mode — install the desktop app for customer QR and real printing.</div>}
         {page === "dashboard" && <Dashboard {...ctx} today={today} />}
         {page === "documents" && <Documents {...ctx} />}
+        {page === "tools" && <ToolsHub c={ctx} />}
         {page === "editor" && <Editor {...ctx} />}
         {page === "queue" && <Queue {...ctx} />}
         {page === "services" && <Services {...ctx} />}
@@ -184,42 +189,115 @@ function ShopSetup({ settings, patch }: { settings: Settings; patch: (p: Partial
   return (
     <div className="authwrap"><div className="card authcard">
       <h1>Set up your shop</h1><p className="muted">One minute. Printers are detected automatically in the next step. Everything is free.</p>
-      {(["shopName", "ownerName", "phone", "address"] as const).map((k) => (
-        <div className="field" key={k}><label>{{ shopName: "Shop name *", ownerName: "Owner name", phone: "Mobile", address: "Address" }[k]}</label>
-          <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></div>
+      <div className="field"><label>Shop name *</label>
+        <input value={f.shopName} onChange={(e) => setF({ ...f, shopName: e.target.value })} placeholder="e.g. Sri Sai Xerox, Warangal" autoFocus /></div>
+      {(["ownerName", "phone", "address"] as const).map((k) => (
+        <div className="field" key={k}><label>{{ ownerName: "Owner name", phone: "Mobile", address: "Address (optional)" }[k]}</label>
+          <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} placeholder={k === "phone" ? "10-digit mobile" : ""} /></div>
       ))}
       <button className="btn" style={{ width: "100%" }} disabled={!f.shopName.trim()} onClick={() => patch({ ...settings, ...f })}>Start using PrintHub — free</button>
     </div></div>
   );
 }
 
-function Dashboard(c: Ctx & { today: Job[] }) {
-  const pending = c.jobs.filter((j) => ["received", "approved", "printing"].includes(j.status)).length;
-  const revenue = c.today.filter((j) => j.status !== "cancelled").reduce((a, j) => a + j.amount, 0);
-  const storage = c.docs.reduce((a, d) => a + d.size, 0);
-  return (<>
-    <Head title={c.settings.shopName} sub="Free forever · documents stay on this computer · works offline" />
-    <div className="grid kpis">
-      <div className="card"><div className="muted small">Jobs today</div><div className="token">{c.today.length}</div></div>
-      <div className="card"><div className="muted small">In queue</div><div className="token">{pending}</div></div>
-      <div className="card"><div className="muted small">Documents</div><div className="token">{c.docs.length}</div><div className="small muted">{fmtSize(storage)} local</div></div>
-      <div className="card"><div className="muted small">{c.settings.pricingEnabled ? "Revenue today" : "Pricing"}</div>
-        <div className="token">{c.settings.pricingEnabled ? `₹${revenue}` : "OFF"}</div>
-        <div className="small muted">{c.settings.pricingEnabled ? "from queue + services" : "enable in Settings anytime"}</div></div>
-    </div>
-    <div className="grid two" style={{ marginTop: 16 }}>
-      <div className="card"><h2>Quick actions</h2><div className="row">
-        <button className="btn" onClick={() => c.setPage("documents")}>Add document</button>
-        <button className="btn secondary" onClick={() => c.setPage("queue")}>Open print queue</button>
-        <button className="btn secondary" onClick={() => c.setPage("services")}>Internet-shop services</button>
-        <button className="btn secondary" onClick={() => c.setPage("settings")}>QR upload setup</button>
-      </div></div>
-      <div className="card"><h2>Latest jobs</h2>
-        {c.jobs.slice(0, 5).map((j) => <div className="spread" key={j.id} style={{ padding: "7px 0", borderBottom: "1px solid var(--line)" }}>
-          <span><strong>{j.token}</strong> · {j.title}</span><span className={"pill " + STATUS[j.status].cls}>{STATUS[j.status].label}</span></div>)}
-        {c.jobs.length === 0 && <p className="muted">No jobs yet. Add a document or share your shop QR.</p>}
+function CounterQr({ c }: { c: Ctx }) {
+  const s = c.settings;
+  const [srv, setSrv] = useState<ServerStatus | null>(null);
+  const [qr, setQr] = useState("");
+  useEffect(() => { if (inTauri) serverStatus().then(setSrv).catch(() => {}); }, []);
+  useEffect(() => { if (srv?.url) QRCode.toDataURL(srv.url, { width: 200, margin: 1 }).then(setQr).catch(() => {}); }, [srv?.url]);
+  async function toggle() {
+    if (!inTauri) { c.flash("Install the desktop app to turn on customer QR uploads."); return; }
+    try {
+      if (srv?.running) { setSrv(await stopServer()); c.flash("Customer QR stopped."); }
+      else {
+        const st = await startServer({ port: s.serverPort, token: s.serverToken, shopName: s.shopName, pricingEnabled: s.pricingEnabled, bwRate: s.bwRate, colourRate: s.colourRate, minimumOrder: s.minimumOrder });
+        setSrv(st); c.flash("Customer QR is on — print the code for your counter.");
+      }
+    } catch (e) { c.fail(e); }
+  }
+  return (
+    <div className="hero-card">
+      <div className="spread">
+        <div>
+          <h2 style={{ margin: 0 }}>Customer QR</h2>
+          <p className="small muted" style={{ margin: "6px 0 0" }}>Phone on same Wi‑Fi · no app for customer</p>
+        </div>
+        <span className={"pill " + (srv?.running ? "green" : "")}>{srv?.running ? "ON" : "OFF"}</span>
       </div>
+      <div className="row" style={{ marginTop: 14 }}>
+        <button type="button" className="btn big" onClick={toggle}>{srv?.running ? "Stop QR" : "Start customer QR"}</button>
+        <button type="button" className="btn secondary" onClick={() => c.setPage("settings")}>Setup help</button>
+      </div>
+      {srv?.running && qr && (
+        <div className="qr-row">
+          <img src={qr} alt="Customer scan QR" width={180} height={180} />
+          <p className="small muted">Stick this near the counter. Customer scans → uploads → you see token in Print list.</p>
+        </div>
+      )}
     </div>
+  );
+}
+
+function ToolsHub({ c }: { c: Ctx }) {
+  const items: { page: Page; title: string; desc: string }[] = [
+    { page: "editor", title: "Edit PDF", desc: "Rotate, merge, passport sheet, compress" },
+    { page: "printers", title: "Printers", desc: "See printers on this computer" },
+    { page: "services", title: "Shop services", desc: "Photocopy, scan, lamination, browsing timer" },
+  ];
+  if (c.settings.pricingEnabled) items.push({ page: "pricing", title: "Billing & rates", desc: "₹ per page and daily totals" });
+  return (<>
+    <Head title="More tools" sub="Optional — most shops only need Counter, Print list, and Files." />
+    <div className="grid tool-grid">
+      {items.map((t) => (
+        <button key={t.page} type="button" className="card tool-card" onClick={() => c.setPage(t.page)}>
+          <strong>{t.title}</strong>
+          <span className="small muted">{t.desc}</span>
+        </button>
+      ))}
+    </div>
+    <button type="button" className="btn secondary" style={{ marginTop: 16 }} onClick={() => c.setPage("dashboard")}>← Back to Counter</button>
+  </>);
+}
+
+function Dashboard(c: Ctx & { today: Job[] }) {
+  const pending = c.jobs.filter((j) => ["received", "approved", "printing", "ready"].includes(j.status));
+  const needAction = c.jobs.filter((j) => ["received", "approved", "printing"].includes(j.status));
+  return (<>
+    <Head title={c.settings.shopName} sub="Today at the counter" />
+    <div className="stat-row">
+      <div className="stat-chip"><span className="stat-num">{c.today.length}</span><span className="small muted">Today</span></div>
+      <div className="stat-chip"><span className="stat-num">{needAction.length}</span><span className="small muted">To do</span></div>
+      <div className="stat-chip"><span className="stat-num">{c.docs.length}</span><span className="small muted">Files</span></div>
+    </div>
+    <CounterQr c={c} />
+  {pending.length === 0 ? (
+      <div className="card empty-steps">
+        <h2 style={{ marginTop: 0 }}>How it works</h2>
+        <ol className="steps-list">
+          <li><strong>Start customer QR</strong> above (desktop app).</li>
+          <li>Customer scans and sends the file from their phone.</li>
+          <li>Open <button type="button" className="linkish" onClick={() => c.setPage("queue")}>Print list</button> → Approve → Print → Ready.</li>
+        </ol>
+        <button type="button" className="btn secondary" onClick={() => c.setPage("documents")}>Or add a file from this PC</button>
+      </div>
+    ) : (
+      <div className="card">
+        <div className="spread"><h2 style={{ margin: 0 }}>Active jobs</h2>
+          <button type="button" className="btn small" onClick={() => c.setPage("queue")}>Open print list</button></div>
+        <div style={{ marginTop: 12 }}>
+          {pending.slice(0, 6).map((j) => (
+            <div className="job-card" key={j.id}>
+              <div className="spread">
+                <strong className="token-sm">{j.token}</strong>
+                <span className={"pill " + STATUS[j.status].cls}>{STATUS[j.status].label}</span>
+              </div>
+              <div className="small">{j.title}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
   </>);
 }
 
@@ -245,7 +323,7 @@ function Documents(c: Ctx) {
   const input = useRef<HTMLInputElement>(null);
   const doc = c.docs.find((d) => d.id === sel) ?? c.docs[0];
   return (<>
-    <Head title="Documents" sub="Received by QR, imported, or created in the editor. Stored only on this computer." />
+    <Head title="Files" sub="From customer QR or from this PC. Everything stays on this computer." />
     <div className={"drop" + (over ? " over" : "")} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); c.addFiles(e.dataTransfer.files); }}>
       <strong>Drop PDF / JPG / PNG here</strong><div className="muted small">or</div>
@@ -432,7 +510,7 @@ function Queue(c: Ctx) {
     } catch (e) { c.setJob(job.id, "failed"); c.fail(e); }
   }
   return (<>
-    <Head title="Print Queue" sub="Approve, print, mark ready, collect. Ambiguous jobs are never auto-reprinted." />
+    <Head title="Print list" sub="New → Approve → Print → Ready → Customer collects token." />
     <div className="card" style={{ marginBottom: 16 }}><div className="row">
       <div style={{ minWidth: 240, flex: 1 }}><label>Printer (blank = default)</label>
         <input value={printer} onChange={(e) => setPrinter(e.target.value)} placeholder="Default printer" /></div>
@@ -574,11 +652,12 @@ function SettingsPage(c: Ctx & { onSignOut: () => void }) {
   useEffect(() => { if (inTauri) serverStatus().then(setSrv).catch(() => {}); }, []);
   useEffect(() => { if (srv?.url) QRCode.toDataURL(srv.url, { width: 260, margin: 1 }).then(setQr).catch(() => {}); }, [srv?.url]);
   async function toggleServer() {
+    if (!inTauri) { c.flash("Install the desktop app to start the customer QR server."); return; }
     try {
-      if (srv?.running) { setSrv(await stopServer()); c.flash("QR upload server stopped."); }
+      if (srv?.running) { setSrv(await stopServer()); c.flash("Customer QR stopped."); }
       else {
         const st = await startServer({ port: s.serverPort, token: s.serverToken, shopName: s.shopName, pricingEnabled: s.pricingEnabled, bwRate: s.bwRate, colourRate: s.colourRate, minimumOrder: s.minimumOrder });
-        setSrv(st); c.flash("QR upload server running. Print the QR for your counter.");
+        setSrv(st); c.flash("Customer QR is on — print the code for your counter.");
       }
     } catch (e) { c.fail(e); }
   }

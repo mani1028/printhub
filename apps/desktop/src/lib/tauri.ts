@@ -7,7 +7,7 @@ export type ServerStatus = { running: boolean; address: string; url: string; por
 export type PrintResult = { submitted: boolean; physical_confirmed: boolean; message: string };
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-  if (!inTauri) throw new Error("Desktop app only — this action runs in the installed Windows/macOS app.");
+  if (!inTauri) throw new Error("Install the desktop app on this computer to use this feature.");
   return invoke<T>(cmd, args);
 }
 
