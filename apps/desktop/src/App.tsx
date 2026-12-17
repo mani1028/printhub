@@ -47,6 +47,21 @@ export default function App() {
     const t = setTimeout(() => setMsg(""), 4500);
     return () => clearTimeout(t);
   }, [msg]);
+  useEffect(() => {
+    if (!err) return;
+    const t = setTimeout(() => setErr(""), 7000);
+    return () => clearTimeout(t);
+  }, [err]);
+  useEffect(() => {
+    if (!authed || !settings.shopName) return;
+    if (page === "pricing" && !settings.pricingEnabled) setPage("settings");
+  }, [authed, settings.shopName, settings.pricingEnabled, page]);
+
+  const navItems = useMemo(
+    () => NAV.filter((n) => (n.id === "pricing" ? settings.pricingEnabled : true)),
+    [settings.pricingEnabled],
+  );
+  const pageTitle = navItems.find((n) => n.id === page)?.label ?? "PrintHub";
 
   useEffect(() => { localStorage.setItem(LS.settings, JSON.stringify(settings)); }, [settings]);
   useEffect(() => { try { localStorage.setItem(LS.docs, JSON.stringify(docs)); } catch { /* large files: metadata kept in memory */ } }, [docs]);
@@ -92,11 +107,6 @@ export default function App() {
   if (!settings.shopName) return <ShopSetup settings={settings} patch={patch} />;
 
   const today = jobs.filter((j) => new Date(j.createdAt).toDateString() === new Date().toDateString());
-  const navItems = useMemo(
-    () => NAV.filter((n) => (n.id === "pricing" ? settings.pricingEnabled : true)),
-    [settings.pricingEnabled],
-  );
-  const pageTitle = navItems.find((n) => n.id === page)?.label ?? "PrintHub";
   const ctx = { settings, patch, docs, setDocs, jobs, setJobs, addFiles, addBytes, queueDoc, setJob, flash, fail, setPage, email };
 
   return (
@@ -152,8 +162,8 @@ function Auth({ onDone }: { onDone: (email: string) => void }) {
   return (
     <div className="authwrap"><div className="card authcard">
       <h1>PrintHub</h1>
-      <p className="muted">Completely free printing & internet-shop app. Create your free account once — then work fully offline. Customer documents never leave your computer. One account links all your computers, and you can link multiple Google/email accounts to one profile.</p>
-      {!apiConfigured && <div className="notice" style={{ marginBottom: 14 }}><strong>Setup required:</strong> API not configured in this build (set <code>VITE_API_URL</code> to your FastAPI server — see BUILD.md). You can still review the full app in local test mode.</div>}
+      <p className="muted">Free for printing and internet shops. Sign in once, then work offline. Customer files stay on this computer only.</p>
+      {!apiConfigured && <div className="notice" style={{ marginBottom: 14 }}><strong>API not set.</strong> Add <code>VITE_API_URL</code> in <code>.env</code> (see README), or use <strong>Local test mode</strong> below to explore the UI.</div>}
       {err && <div className="error" style={{ marginBottom: 12 }}>{err}</div>}
       <div className="field"><label>Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@shop.com" /></div>
       <div className="field"><label>Password</label><input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="••••••••" /></div>
@@ -162,10 +172,9 @@ function Auth({ onDone }: { onDone: (email: string) => void }) {
       <div className="row" style={{ marginTop: 14 }}>
         <button className="btn small secondary" onClick={() => setMode(mode === "up" ? "in" : "up")}>{mode === "up" ? "Already have an account" : "Create account"}</button>
       </div>
-      <p className="small muted">Google sign-in: supported by the API (<code>POST /auth/google</code>) once your Google OAuth client ID is configured — see BUILD.md. Email sign-in works now.</p>
       <hr style={{ border: 0, borderTop: "1px solid var(--line)", margin: "18px 0" }} />
-      <button className="btn secondary" style={{ width: "100%" }} onClick={() => onDone("test-mode@local")}>Local test mode (review UI, no account)</button>
-      <p className="small muted">Test mode is for reviewing the app only. Production builds require the free account at first setup.</p>
+      <button className="btn secondary" style={{ width: "100%" }} onClick={() => onDone("test-mode@local")}>Continue in local test mode</button>
+      <p className="small muted">No server needed. For real use, create a free account when the API is running.</p>
     </div></div>
   );
 }
@@ -386,6 +395,26 @@ function InkSaverPanel({ c, doc }: { c: Ctx; doc: DocItem }) {
   );
 }
 
+function QueueJobActions({ c, j, doPrint }: { c: Ctx; j: Job; doPrint: (job: Job) => void }) {
+  return (
+    <div className="row job-actions">
+      {j.status === "received" && <><button type="button" className="btn small" onClick={() => c.setJob(j.id, "approved")}>Approve</button>
+        <button type="button" className="btn small danger" onClick={() => c.setJob(j.id, "cancelled")}>Reject</button></>}
+      {j.status === "approved" && <button type="button" className="btn small" onClick={() => doPrint(j)}>Print</button>}
+      {j.status === "printing" && <button type="button" className="btn small" onClick={() => c.setJob(j.id, "ready")}>Mark ready</button>}
+      {j.status === "ready" && <button type="button" className="btn small" onClick={() => c.setJob(j.id, "collected")}>Collected</button>}
+      {j.status === "failed" && <button type="button" className="btn small" onClick={() => c.setJob(j.id, "approved")}>Review & retry</button>}
+    </div>
+  );
+}
+
+function jobDetails(j: Job): string {
+  if (j.kind === "print" && j.options) {
+    return `${j.pages} pages · ${j.options.colour === "colour" ? "Colour" : "B&W"} · ${j.options.sides} · ${j.options.paper} · ${j.options.copies} copy`;
+  }
+  return "Service job";
+}
+
 function Queue(c: Ctx) {
   const [printer, setPrinter] = useState("");
   async function doPrint(job: Job) {
@@ -410,24 +439,29 @@ function Queue(c: Ctx) {
       <button className="btn secondary" onClick={() => c.setPage("printers")}>Detect printers</button>
     </div></div>
     <div className="card">
-      {c.jobs.length === 0 && <p className="muted">Queue is empty. Send a document from Documents, or a customer scans your shop QR.</p>}
-      <table><thead><tr><th>Token</th><th>Job</th><th>Details</th>{c.settings.pricingEnabled && <th className="num">Amount</th>}<th>Status</th><th>Actions</th></tr></thead>
+      {c.jobs.length === 0 && <p className="muted empty-hint">Queue is empty. Add a document or let a customer scan your shop QR.</p>}
+      <div className="queue-cards">
+        {c.jobs.map((j) => (
+          <article key={j.id} className="job-card">
+            <div className="spread">
+              <strong className="token-sm">{j.token}</strong>
+              <span className={"pill " + STATUS[j.status].cls}>{STATUS[j.status].label}</span>
+            </div>
+            <div className="small">{j.title}</div>
+            <div className="small muted">{jobDetails(j)} · {new Date(j.createdAt).toLocaleTimeString()}</div>
+            {c.settings.pricingEnabled && <div><strong>₹{j.amount}</strong></div>}
+            <QueueJobActions c={c} j={j} doPrint={doPrint} />
+          </article>
+        ))}
+      </div>
+      <table className="queue-table"><thead><tr><th>Token</th><th>Job</th><th>Details</th>{c.settings.pricingEnabled && <th className="num">Amount</th>}<th>Status</th><th>Actions</th></tr></thead>
         <tbody>{c.jobs.map((j) => <tr key={j.id}>
           <td><strong>{j.token}</strong><div className="small muted">{new Date(j.createdAt).toLocaleTimeString()}</div></td>
           <td>{j.title}{j.note && <div className="small muted">{j.note}</div>}</td>
-          <td className="small">{j.kind === "print" && j.options
-            ? `${j.pages} pages · ${j.options.colour === "colour" ? "Colour" : "B&W"} · ${j.options.sides} · ${j.options.paper} · ${j.options.copies} copy`
-            : "Service job"}</td>
+          <td className="small">{jobDetails(j)}</td>
           {c.settings.pricingEnabled && <td className="num">₹{j.amount}</td>}
           <td><span className={"pill " + STATUS[j.status].cls}>{STATUS[j.status].label}</span></td>
-          <td><div className="row">
-            {j.status === "received" && <><button className="btn small" onClick={() => c.setJob(j.id, "approved")}>Approve</button>
-              <button className="btn small danger" onClick={() => c.setJob(j.id, "cancelled")}>Reject</button></>}
-            {j.status === "approved" && <button className="btn small" onClick={() => doPrint(j)}>Print</button>}
-            {j.status === "printing" && <button className="btn small" onClick={() => c.setJob(j.id, "ready")}>Mark ready</button>}
-            {j.status === "ready" && <button className="btn small" onClick={() => c.setJob(j.id, "collected")}>Collected</button>}
-            {j.status === "failed" && <button className="btn small" onClick={() => c.setJob(j.id, "approved")}>Review & retry</button>}
-          </div></td></tr>)}
+          <td><QueueJobActions c={c} j={j} doPrint={doPrint} /></td></tr>)}
         </tbody></table>
     </div>
   </>);

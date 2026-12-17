@@ -20,7 +20,7 @@ Editor (default Standard = original unchanged; see `docs/INK_SAVER.md`).
 | `apps/desktop` | Tauri 2 + Rust + React UI | Desktop app: documents, editor, optional ink saver, queue, services, pricing OFF, printers, local QR server, My Devices |
 | `apps/api` | Python + FastAPI + PostgreSQL | Accounts + linked devices only (VPS; pgAdmin admin-only). No documents |
 | `docs` | — | `ARCHITECTURE.md`, `INK_SAVER.md` |
-| `scripts` | — | Local installer build scripts (Mac/Windows) |
+| `scripts` | — | `dev-api.sh`, `dev-website.sh`, `dev-desktop.sh`, `clean-local.sh`, installer builds |
 
 All UI is React components. The only `.html` files are the minimal Vite
 entry `index.html` in each React app, which React requires.
@@ -51,6 +51,12 @@ pip install -r requirements.txt
 PostgreSQL on VPS: `apps/api/README.md` (`docker compose up -d --build`).
 
 Tests: `cd apps/api && python -m pytest tests -q`
+
+Clean generated files (node_modules, dist, venv, old `apps/web` folder if left from an old zip):
+
+```bash
+./scripts/clean-local.sh
+```
 
 ## Deploy
 

@@ -556,5 +556,5 @@ fn main() {
             local_server_status
         ])
         .run(tauri::generate_context!())
-        .expect("error while running PrintBridge");
+        .expect("error while running PrintHub");
 }

@@ -94,8 +94,10 @@ export default function App() {
 
   return (
     <div className="page">
+      <a className="skip-link" href="#main-content">Skip to content</a>
       <SiteNav profile={profile} go={go} onSignOut={signOut} />
 
+      <div id="main-content">
       {view === "home" && <Home go={go} signedIn={Boolean(profile)} />}
       {(view === "login" || view === "register") && (
         <Auth mode={view} go={go} onDone={(p) => { setProfile(p); go("dashboard"); }} />
@@ -103,6 +105,7 @@ export default function App() {
       {view === "dashboard" && profile && <Dashboard profile={profile} />}
       {view === "dashboard" && !profile && <Auth mode="login" go={go} onDone={(p) => { setProfile(p); go("dashboard"); }} />}
       {view === "downloads" && <Downloads />}
+      </div>
 
       <footer className="footer">
         <span>PrintHub — free local-first printing for Xerox, printing and internet shops.</span>
@@ -176,7 +179,7 @@ function Auth({ mode, go, onDone }: { mode: "login" | "register"; go: (v: View) 
     <main className="section narrow">
       <form className="card form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <h2>{mode === "register" ? "Create free account" : "Login"}</h2>
-        {!apiConfigured && <p className="notice">Demo notice: API server is not configured (VITE_API_URL), so login cannot complete here yet.</p>}
+        {!apiConfigured && <p className="notice">Set <code>VITE_API_URL</code> when starting the website (see README). Start the API with <code>./scripts/dev-api.sh</code> first.</p>}
         {mode === "register" && (
           <label>Shop name<input value={shop} onChange={(e) => setShop(e.target.value)} placeholder="e.g. Sri Sai Xerox" /></label>
         )}
