@@ -116,24 +116,26 @@ export default function App() {
   if (!settings.shopName) return <ShopSetup settings={settings} patch={patch} />;
 
   const ctx = { settings, patch, docs, setDocs, jobs, setJobs, addFiles, addBytes, queueDoc, setJob, flash, fail, setPage, email };
+  const queueBadge = jobs.filter((j) => !["collected", "cancelled"].includes(j.status)).length;
+  const navMain = navItems.filter((n) => n.id !== "settings");
+  const userLabel = settings.ownerName || email.split("@")[0] || "User";
 
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Main navigation">
-        <div className="brand">PrintHub</div>
-        <div className="brandsub">Printing & document workspace</div>
-        {navItems.map((n) => (
+        <div className="brand-row"><div className="brand-icon" aria-hidden>🖨</div><span>PrintHub</span></div>
+        {navMain.map((n) => (
           <button key={n.id} type="button" className={"navbtn" + (page === n.id ? " on" : "")} onClick={() => setPage(n.id)}>
             <span>{n.label}</span>
-            <span className="nav-hint">{n.hint}</span>
+            {n.id === "queue" && queueBadge > 0 && <span className="nav-badge">{queueBadge}</span>}
           </button>
         ))}
-        <div className="account-card">
-          <strong>{settings.deviceName || "This computer"}</strong>
-          <div className="row" style={{ marginTop: 6 }}>
-            <span className="pill green">Online</span>
-          </div>
-          <div className="small">{settings.shopName}</div>
+        <div className="sidebar-foot">
+          <button type="button" className={"navbtn" + (page === "settings" ? " on" : "")} onClick={() => setPage("settings")}>Settings</button>
+          <button type="button" className="user-chip" onClick={() => setPage("settings")}>
+            <strong>{userLabel}</strong>
+            <span>{settings.shopName} · workspace</span>
+          </button>
         </div>
       </aside>
       <main className="main">
@@ -250,82 +252,213 @@ function ReceiveQrPanel({ c }: { c: Ctx }) {
   );
 }
 
+const fmtTime = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+function queueStatusUi(s: JobStatus): { label: string; cls: string } {
+  if (s === "collected") return { label: "Completed", cls: "green" };
+  if (s === "printing") return { label: "Printing", cls: "green" };
+  if (s === "ready") return { label: "Completed", cls: "green" };
+  if (s === "failed") return { label: "Failed", cls: "red" };
+  if (s === "cancelled") return { label: "Cancelled", cls: "red" };
+  return { label: "Waiting…", cls: "amber" };
+}
+
 function CounterPage({ c }: { c: Ctx }) {
+  const { srv, qr, toggle } = useCustomerQr(c);
   const [sel, setSel] = useState("");
   const [receiveOpen, setReceiveOpen] = useState(false);
   const [printer, setPrinter] = useState("");
+  const [printers, setPrinters] = useState<PrinterInfo[]>([]);
   const [drag, setDrag] = useState(false);
+  const [previewMode, setPreviewMode] = useState<"original" | "ink">("original");
+  const [inkOn, setInkOn] = useState(false);
+  const [inkUrl, setInkUrl] = useState("");
+  const [zoom, setZoom] = useState(100);
   const input = useRef<HTMLInputElement>(null);
   const doc = c.docs.find((d) => d.id === sel) ?? c.docs[0];
+  const isPdf = doc && (doc.mime === "application/pdf" || /\.pdf$/i.test(doc.name));
+
   useEffect(() => { if (c.docs[0] && !sel) setSel(c.docs[0].id); }, [c.docs, sel]);
-  const active = c.jobs.filter((j) => !["collected", "cancelled"].includes(j.status)).slice(0, 8);
+  useEffect(() => {
+    listPrinters().then(setPrinters).catch(() => setPrinters([{ name: "HP LaserJet (sample)", status: "Ready", is_default: true }]));
+  }, []);
+  useEffect(() => {
+    const def = printers.find((p) => p.is_default)?.name ?? printers[0]?.name ?? "";
+    if (def && !printer) setPrinter(def);
+  }, [printers, printer]);
+
+  useEffect(() => {
+    if (previewMode !== "ink" || !doc || !isPdf || !inkOn) { setInkUrl(""); return; }
+    let dead = false;
+    import("./lib/inkSaver").then(({ previewInkSaver }) =>
+      previewInkSaver(doc.dataUrl, "smart", 50, false).then((p) => { if (!dead) setInkUrl(p.optimizedUrl); }));
+    return () => { dead = true; };
+  }, [previewMode, inkOn, doc?.id, isPdf, doc?.dataUrl]);
+
+  const total = doc && c.settings.pricingEnabled ? quote(c.settings, doc.pages, doc.options) : null;
+  const queueRows = c.jobs.slice(0, 6);
 
   return (<>
-    <Head title={c.settings.shopName} sub="Receive · preview · print — without leaving this screen" />
-    <div className="workspace" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
-      onDrop={(e) => { e.preventDefault(); setDrag(false); c.addFiles(e.dataTransfer.files); }}>
-      <div className={"panel" + (drag ? " drop over" : "")}>
-        <div className="panel-head">Incoming</div>
-        <div className="panel-body">
-          <button type="button" className="btn block" style={{ marginBottom: 10 }} onClick={() => setReceiveOpen(true)}>Receive files</button>
-          <button type="button" className="btn secondary block" style={{ marginBottom: 12 }} onClick={() => input.current?.click()}>Add from this PC</button>
-          <input ref={input} type="file" multiple accept=".pdf,.jpg,.jpeg,.png" hidden onChange={(e) => e.target.files && c.addFiles(e.target.files)} />
-          {c.docs.length === 0 && <p className="small muted">No files yet. Receive by QR or add above.</p>}
-          {c.docs.map((d) => (
-            <button key={d.id} type="button" className={"file-item" + (doc?.id === d.id ? " on" : "")} onClick={() => setSel(d.id)}>
-              <div className="small"><strong>{d.name}</strong></div>
-              <div className="small muted">{d.pages} pg · {fmtSize(d.size)} · {d.source}</div>
-            </button>
-          ))}
+    <div className="counter-top">
+      <h1>Counter</h1>
+      <div className="row">
+        <span className="status-pill">{c.settings.deviceName} · <span className="printer-ready">Online</span></span>
+        <button type="button" className="btn ghost small" onClick={() => setReceiveOpen(true)}>▣ Receive files</button>
+        <button type="button" className="btn small" onClick={() => input.current?.click()}>+ Add files</button>
+      </div>
+    </div>
+
+    <div className="hero-cards">
+      <div className="card hero-card">
+        <h3>Receive from phone</h3>
+        <p className="small muted">Customer scans on shop Wi‑Fi</p>
+        <div className="row" style={{ marginTop: 10 }}>
+          {srv?.running && qr ? <img className="qr-mini" src={qr} alt="QR" /> : <button type="button" className="btn small" onClick={toggle}>{srv?.running ? "Stop" : "Start QR"}</button>}
         </div>
       </div>
-      <div className="panel">
-        <div className="panel-head">Preview</div>
-        <div className="panel-body">
-          {!doc && <p className="muted">Select a file to preview.</p>}
-          {doc && (doc.mime.startsWith("image")
-            ? <img className="preview" src={doc.dataUrl} alt={doc.name} />
-            : <iframe className="preview" src={doc.dataUrl} title={doc.name} />)}
-        </div>
+      <div
+        className={"card hero-card drop-hero" + (drag ? " over" : "")}
+        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => { e.preventDefault(); setDrag(false); c.addFiles(e.dataTransfer.files); }}
+        onClick={() => input.current?.click()}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => e.key === "Enter" && input.current?.click()}
+      >
+        <strong>Open a document</strong>
+        <p className="small muted">Drag and drop PDF or image</p>
       </div>
-      <div className="panel">
-        <div className="panel-head">Print</div>
+      <button type="button" className="card hero-card ink-hero" style={{ textAlign: "left", border: "1px solid var(--border)" }} onClick={() => c.setPage("ink")}>
+        <h3>Ink saver</h3>
+        <p className="small muted">Lighter backgrounds, readable text</p>
+        <span className="pill green" style={{ marginTop: 8 }}>Smart mode</span>
+      </button>
+    </div>
+    <input ref={input} type="file" multiple accept=".pdf,.jpg,.jpeg,.png" hidden onChange={(e) => e.target.files && c.addFiles(e.target.files)} />
+
+    <div className="workspace">
+      <CategoryPanel title={`Incoming files (${c.docs.length})`}>
+        {c.docs.length === 0 && <p className="small muted">No files yet.</p>}
+        {c.docs.map((d) => (
+          <button key={d.id} type="button" className={"file-item" + (doc?.id === d.id ? " on" : "")} onClick={() => setSel(d.id)}>
+            <strong className="small">{d.name}</strong>
+            <div className="small muted">{fmtSize(d.size)} · {d.pages} pages · {fmtTime(d.createdAt)}</div>
+          </button>
+        ))}
+      </CategoryPanel>
+
+      <section className="panel">
+        <div className="panel-title">{doc?.name ?? "Preview"}</div>
         <div className="panel-body">
-          {!doc && <p className="muted">Choose a document first.</p>}
+          <div className="preview-toolbar">
+            <div className="seg" style={{ maxWidth: 220 }}>
+              <button type="button" className={previewMode === "original" ? "on" : ""} onClick={() => setPreviewMode("original")}>Original</button>
+              <button type="button" className={previewMode === "ink" ? "on" : ""} disabled={!isPdf || !inkOn} onClick={() => setPreviewMode("ink")}>Ink saver</button>
+            </div>
+          </div>
+          <div className="preview-frame">
+            {!doc && <p className="muted" style={{ padding: 20 }}>Select a file</p>}
+            {doc && previewMode === "ink" && inkUrl && <img src={inkUrl} alt="Ink saver preview" />}
+            {doc && (previewMode === "original" || !inkUrl) && (doc.mime.startsWith("image")
+              ? <img src={doc.dataUrl} alt={doc.name} style={{ transform: `scale(${zoom / 100})` }} />
+              : <iframe src={doc.dataUrl} title={doc.name} />)}
+          </div>
+          <div className="preview-foot">
+            <span>{doc ? `1 / ${doc.pages}` : "—"}</span>
+            <span className="row">
+              <button type="button" className="btn small secondary" onClick={() => setZoom((z) => Math.max(50, z - 10))}>−</button>
+              {zoom}%
+              <button type="button" className="btn small secondary" onClick={() => setZoom((z) => Math.min(150, z + 10))}>+</button>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-title">Print settings</div>
+        <div className="panel-body print-form">
+          {!doc && <p className="muted">Select a document.</p>}
           {doc && <>
             <div className="field"><label>Printer</label>
-              <input value={printer} onChange={(e) => setPrinter(e.target.value)} placeholder="Default printer" /></div>
-            <OptionsEditor o={doc.options} pricing={c.settings.pricingEnabled}
-              onChange={(o) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: o } : y))} />
-            {c.settings.pricingEnabled && <p className="small"><strong>₹{quote(c.settings, doc.pages, doc.options)}</strong></p>}
-            <button type="button" className="btn block" style={{ marginTop: 12 }} onClick={() => c.queueDoc(doc, true)}>Add to print queue</button>
-            <button type="button" className="btn secondary block" style={{ marginTop: 8 }} onClick={() => c.setPage("pdf")}>Open PDF tools</button>
-            <button type="button" className="btn secondary block" style={{ marginTop: 8 }} onClick={() => c.setPage("ink")}>Ink saver</button>
+              <select value={printer} onChange={(e) => setPrinter(e.target.value)}>
+                {printers.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+                {!printers.length && <option value="">Default printer</option>}
+              </select>
+              <span className="printer-ready">● Ready</span></div>
+            <div className="field"><label>Copies</label>
+              <input type="number" min={1} value={doc.options.copies}
+                onChange={(e) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: { ...y.options, copies: Math.max(1, Number(e.target.value) || 1) } } : y))} /></div>
+            <div className="grid2">
+              <div className="field"><label>Pages</label>
+                <input placeholder={`All ${doc.pages}`} value={doc.options.pageRange}
+                  onChange={(e) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: { ...y.options, pageRange: e.target.value } } : y))} /></div>
+              <div className="field"><label>Paper</label>
+                <select value={doc.options.paper} onChange={(e) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: { ...y.options, paper: e.target.value as PrintOptions["paper"] } } : y))}>
+                  {["A4", "A3", "A5", "Legal"].map((p) => <option key={p}>{p}</option>)}</select></div>
+              <div className="field"><label>Colour</label>
+                <select value={doc.options.colour} onChange={(e) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: { ...y.options, colour: e.target.value as "bw" | "colour" } } : y))}>
+                  <option value="bw">Black &amp; white</option><option value="colour">Colour</option></select></div>
+              <div className="field"><label>Sides</label>
+                <select value={doc.options.sides} onChange={(e) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: { ...y.options, sides: e.target.value as "single" | "double" } } : y))}>
+                  <option value="single">Single-sided</option><option value="double">Double-sided</option></select></div>
+            </div>
+            <div className="spread">
+              <span className="small">Smart ink saver</span>
+              <Toggle label="Ink saver" on={inkOn} onChange={(v) => { setInkOn(v); if (v) setPreviewMode("ink"); else setPreviewMode("original"); }} />
+            </div>
+            {c.settings.pricingEnabled && total !== null && <div><div className="small muted">Order total</div><div className="order-total">₹{total.toFixed(2)}</div></div>}
+            <div className="row" style={{ marginTop: "auto", paddingTop: 12 }}>
+              <button type="button" className="btn secondary" style={{ flex: 1 }} onClick={() => pdf.download(doc.dataUrl, doc.name)}>Save PDF</button>
+              <button type="button" className="btn" style={{ flex: 1 }} onClick={() => c.queueDoc(doc)}>Print document</button>
+            </div>
           </>}
         </div>
-      </div>
+      </section>
     </div>
-    <div className="queue-dock">
-      <div className="spread queue-dock-head">
-        <span>Print queue</span>
-        <button type="button" className="btn small secondary" onClick={() => c.setPage("queue")}>Open full queue</button>
+
+    <section className="queue-section">
+      <div className="spread" style={{ marginBottom: 12 }}>
+        <strong>Print queue</strong>
+        <button type="button" className="linkish" onClick={() => c.setPage("queue")}>View queue →</button>
       </div>
-      {active.length === 0 && <p className="small muted">No active jobs.</p>}
-      <div className="queue-strip">
-        {active.map((j) => (
-          <div key={j.id} className="queue-chip">
-            <div className="token-sm">{j.token}</div>
-            <div className="small muted">{j.title}</div>
-            <span className={"pill " + STATUS[j.status].cls}>{STATUS[j.status].label}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-    <Modal open={receiveOpen} title="Receive files (QR)" onClose={() => setReceiveOpen(false)}>
+      <table className="queue-table">
+        <thead><tr><th>#</th><th>Document</th><th>Pages</th><th>Copies</th><th>Printer</th><th>Status</th><th>Time</th></tr></thead>
+        <tbody>
+          {queueRows.length === 0 && <tr><td colSpan={7} className="muted">No jobs in queue yet.</td></tr>}
+          {queueRows.map((j, i) => {
+            const st = queueStatusUi(j.status);
+            return (
+              <tr key={j.id}>
+                <td>{i + 1}</td>
+                <td><div className="doc-cell"><span className="doc-icon">PDF</span>{j.title}</div></td>
+                <td>{j.pages}</td>
+                <td>{j.options?.copies ?? 1}</td>
+                <td>{printer || "Default"}</td>
+                <td><span className={"pill " + st.cls}>{st.label}</span></td>
+                <td>{fmtTime(j.createdAt)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </section>
+
+    <Modal open={receiveOpen} title="Receive files" onClose={() => setReceiveOpen(false)}>
       <ReceiveQrPanel c={c} />
     </Modal>
   </>);
 }
+
+function CategoryPanel({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="panel">
+      <div className="panel-title">{title}</div>
+      <div className="panel-body">{children}</div>
+    </section>
+  );
+}
+
 
 function TransferPage({ c }: { c: Ctx }) {
   const [pairOpen, setPairOpen] = useState(false);
