@@ -17,7 +17,8 @@ login and device linking.
 
 ## Option A — One command on your Mac (LAN)
 
-Phones/laptops on the same Wi‑Fi use `http://<your-lan-ip>:8000` and `:4173`.
+Phones/laptops on the same Wi‑Fi use the **API** and **website** ports printed when
+the script starts (defaults `8000` / `4173`; if busy, the next free ports are chosen).
 
 ```bash
 cd printhub
