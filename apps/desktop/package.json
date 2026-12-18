@@ -12,7 +12,9 @@
     "tauri:build": "tauri build"
   },
   "dependencies": {
+    "@fontsource-variable/outfit": "^5.3.1",
     "@tauri-apps/api": "^2.0.0",
+    "lucide-react": "^1.94.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "qrcode": "^1.5.4",

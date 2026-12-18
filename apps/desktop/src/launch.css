@@ -1,0 +1,24 @@
+#launch {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  background: #fff;
+  color: #172337;
+  font: 16px/1.4 system-ui, sans-serif;
+}
+#launch strong { font: 800 36px/1.3 Outfit, system-ui, sans-serif; letter-spacing: -.045em; }
+#launch small { font-size: 15px; color: #526477; }
+#launch button {
+  position: absolute; right: 20px; bottom: 20px; min-height: 44px;
+  padding: 0 16px; border: 1px solid #dce3eb; border-radius: 10px;
+  background: white; color: #005cc5; cursor: pointer;
+}
+.launch-mark { position: relative; width: 112px; height: 112px; }
+.launch-mark video { position: absolute; inset: 0; width: 100%; height: 100%; visibility: hidden; }
+.launch-mark video.playing { visibility: visible; }
+@media (prefers-reduced-motion: reduce) {
+  #launch video { display: none; }
+}

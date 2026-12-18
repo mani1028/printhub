@@ -1,1 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#123a63"/><rect x="136" y="88" width="240" height="150" rx="12" fill="#ffffff"/><rect x="96" y="208" width="320" height="150" rx="24" fill="#1d6fbf"/><rect x="136" y="300" width="240" height="124" rx="12" fill="#e7f2fb"/><rect x="160" y="332" width="192" height="16" rx="8" fill="#123a63"/><rect x="160" y="364" width="140" height="16" rx="8" fill="#4a94d6"/><circle cx="368" cy="252" r="16" fill="#7ee2a8"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512" fill="#006FE6">
+  <title>PrintHub</title>
+  <rect x="3" y="3" width="58" height="58" rx="13" fill="#ffffff" stroke="#dce3eb" stroke-width=".5"/>
+  <g transform="translate(8 8) scale(.75)">
+  <path d="M14 16v-5a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v5Z"/>
+  <rect x="2" y="18" width="60" height="30" rx="10"/>
+  <g fill="white">
+    <circle cx="44" cy="25" r="2.5"/>
+    <circle cx="52" cy="25" r="2.5"/>
+    <path stroke="#006FE6" stroke-width="3" d="M19 32h26q4 0 4.5 4l2.5 17q.5 5-4.5 5h-31q-5 0-4.5-5l2.5-17q.5-4 4.5-4Z"/>
+  </g>
+  <path stroke="#006FE6" stroke-width="2.5" stroke-linecap="round" d="M21 39h22M20 45h24M19 51h26"/>
+  </g>
+</svg>

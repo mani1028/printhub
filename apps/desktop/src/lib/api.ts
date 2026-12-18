@@ -1,3 +1,5 @@
+import { apiErrorMessage } from "./apiError";
+
 // FastAPI account/device client. Accounts only — documents never leave
 // this computer. Set VITE_API_URL (e.g. https://api.yourdomain or
 // http://127.0.0.1:8000 for local dev). Offline after first login: the
@@ -39,7 +41,7 @@ async function call<T>(path: string, init: RequestInit = {}, auth = false): Prom
   try { res = await fetch(BASE + path, { ...init, headers }); }
   catch { throw new Error(`Cannot reach the PrintHub API at ${BASE}. Check internet / API server, or use local test mode.`); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.detail ?? `API error ${res.status}`);
+  if (!res.ok) throw new Error(apiErrorMessage(data.detail, res.status));
   return data as T;
 }
 const post = (path: string, body: unknown, auth = false) =>

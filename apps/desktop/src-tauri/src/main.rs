@@ -463,17 +463,22 @@ fn customer_html(config: &ServerConfig) -> String {
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{shop} — Upload</title>
 <style>
-:root{{--n:#12263f;--b:#1d6fbf;--m:#5b6b7c;--line:#d9e2ec}}
-*{{box-sizing:border-box}}body{{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#f4f8fc;color:#1c2b3a;padding-bottom:88px}}
+@font-face{{font-family:Outfit;src:url(data:font/woff2;base64,{font}) format('woff2');font-weight:100 900;font-display:swap}}
+button,input{{font-family:inherit;accent-color:#7c3aed}}
+:focus-visible{{outline:3px solid #7c3aed;outline-offset:3px}}
+.brand{{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:900;letter-spacing:-.045em;margin-bottom:16px}}
+.brand svg{{display:block;width:40px;height:40px}}
+:root{{--n:#0f172a;--b:#7c3aed;--m:#475569;--line:#e2e8f0}}
+*{{box-sizing:border-box}}body{{font-family:Outfit,system-ui,-apple-system,sans-serif;margin:0;background:#f8fafc;color:#0f172a;padding-bottom:88px}}
 .wrap{{max-width:440px;margin:0 auto;padding:16px}}
 .card{{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 2px 10px rgba(18,38,63,.06)}}
 h1{{font-size:1.25rem;color:var(--n);margin:0 0 6px}}
 .steps{{display:flex;gap:8px;margin:12px 0 4px;font-size:12px;font-weight:700;color:var(--m)}}
 .steps span.on{{color:var(--b)}}
 label{{font-size:13px;font-weight:600;color:var(--m);display:block;margin:14px 0 6px}}
-input[type=file]{{width:100%;padding:14px;border:2px dashed #b9cbdd;border-radius:12px;background:#f8fbfd;font-size:16px}}
+input[type=file]{{width:100%;padding:14px;border:2px dashed #a78bfa;border-radius:12px;background:#f5f3ff;font-size:16px}}
 input[type=number],input[type=text]{{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px}}
-.seg{{display:flex;gap:6px;flex-wrap:wrap}}.seg button{{flex:1;min-width:calc(50% - 3px);background:#e8eff6;color:var(--m);border:0;border-radius:10px;padding:12px;font-weight:600;font-size:15px}}
+.seg{{display:flex;gap:6px;flex-wrap:wrap}}.seg button{{flex:1;min-width:calc(50% - 3px);background:#ede9fe;color:var(--m);border:0;border-radius:10px;padding:12px;font-weight:600;font-size:15px}}
 .seg button.on{{background:var(--n);color:#fff}}
 .fname{{font-size:14px;font-weight:600;color:var(--n);margin-top:8px;word-break:break-all}}
 .bar{{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);box-shadow:0 -4px 20px rgba(18,38,63,.08)}}
@@ -481,10 +486,11 @@ input[type=number],input[type=text]{{width:100%;padding:12px;border:1px solid va
 .bar button:disabled{{opacity:.5}}
 .token{{font-size:2.25rem;font-weight:800;color:var(--n);text-align:center;letter-spacing:.06em}}
 .muted{{color:var(--m);font-size:14px;line-height:1.45}}
-#err{{color:#c0392b;font-weight:600;margin-top:8px;font-size:14px}}
+#err{{color:#dc2626;font-weight:600;margin-top:8px;font-size:14px}}
 details{{margin-top:8px}}details summary{{font-weight:600;color:var(--n);cursor:pointer}}
 </style></head>
 <body><div class="wrap">
+<div class="brand"><span aria-hidden="true">{logo}</span>PrintHub</div>
 <div class="card"><h1>{shop}</h1><p class="muted">Shop Wi‑Fi only · No login · File goes to the shop computer · Deleted after printing.</p></div>
 <div class="card" id="form">
 <div class="steps"><span class="on">1 Upload</span>→<span>2 Options</span>→<span>3 Send</span></div>
@@ -531,6 +537,8 @@ send.onclick=async()=>{{
 }};
 if(RATES)document.getElementById('price').textContent='Rates: B&W ₹'+RATES.bw+'/page · Colour ₹'+RATES.colour+'/page · Minimum ₹'+RATES.min+'. Pay at counter.';
 </script></body></html>"##,
+        logo = include_str!("../icons/icon.svg"),
+        font = STANDARD.encode(include_bytes!("../../node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2")),
         shop = html_escape(&config.shop_name),
         token = config.token,
         pricing_js = pricing_js

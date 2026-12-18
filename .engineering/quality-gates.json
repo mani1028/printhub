@@ -1,0 +1,213 @@
+{
+  "schema_version": 1,
+  "profile": "application",
+  "owner": "PrintHub frontend maintainers",
+  "profile_rationale": "Application checks for React website and desktop renderer design changes. Native packaging remains a separate release check.",
+  "discovery": {
+    "markers": [],
+    "discovered_scripts": {},
+    "notice": "Inspect script bodies and test/scanner configurations before approving commands."
+  },
+  "checks": [
+    {
+      "id": "build",
+      "category": "build",
+      "status": "configured",
+      "command": [
+        "sh",
+        "-ec",
+        "npm --prefix apps/desktop run build; npm --prefix apps/website run build"
+      ],
+      "cwd": ".",
+      "timeout_seconds": 600,
+      "stages": [
+        "change",
+        "release"
+      ],
+      "purpose": "Verify build for both PrintHub interfaces",
+      "reason": ""
+    },
+    {
+      "id": "lint",
+      "category": "lint",
+      "status": "configured",
+      "command": [
+        ".engineering/node_modules/.bin/biome",
+        "lint",
+        "apps/desktop/src",
+        "apps/website/src"
+      ],
+      "cwd": ".",
+      "timeout_seconds": 600,
+      "stages": [
+        "change",
+        "release"
+      ],
+      "purpose": "Verify lint for both PrintHub interfaces",
+      "reason": ""
+    },
+    {
+      "id": "static_analysis",
+      "category": "static_analysis",
+      "status": "configured",
+      "command": [
+        "sh",
+        "-ec",
+        "for app in desktop website; do (cd apps/$app && node_modules/.bin/tsc --noEmit); done"
+      ],
+      "cwd": ".",
+      "timeout_seconds": 600,
+      "stages": [
+        "change",
+        "release"
+      ],
+      "purpose": "Verify static analysis for both PrintHub interfaces",
+      "reason": ""
+    },
+    {
+      "id": "tests",
+      "category": "tests",
+      "status": "configured",
+      "command": [
+        "node",
+        ".engineering/ui.mjs"
+      ],
+      "cwd": ".",
+      "timeout_seconds": 600,
+      "stages": [
+        "change",
+        "release"
+      ],
+      "purpose": "Verify tests for both PrintHub interfaces",
+      "reason": ""
+    },
+    {
+      "id": "secret_scan",
+      "category": "secret_scan",
+      "status": "configured",
+      "command": [
+        "gitleaks",
+        "dir",
+        "--redact",
+        "apps"
+      ],
+      "cwd": ".",
+      "timeout_seconds": 600,
+      "stages": [
+        "change",
+        "release"
+      ],
+      "purpose": "Verify secret scan for both PrintHub interfaces",
+      "reason": ""
+    },
+    {
+      "id": "dependency_scan",
+      "category": "dependency_scan",
+      "status": "configured",
+      "command": [
+        "sh",
+        "-c",
+        "result=0; for project in apps/desktop apps/website .engineering; do npm --prefix \"$project\" audit || result=1; done; exit \"$result\""
+      ],
+      "cwd": ".",
+      "timeout_seconds": 600,
+      "stages": [
+        "change",
+        "release"
+      ],
+      "purpose": "Verify dependency scan for both PrintHub interfaces",
+      "reason": ""
+    },
+    {
+      "id": "security_scan",
+      "category": "security_scan",
+      "status": "configured",
+      "command": [
+        "uvx",
+        "--from",
+        "semgrep",
+        "semgrep",
+        "scan",
+        "--error",
+        "--metrics=off",
+        "--config",
+        ".engineering/react.yml",
+        "apps/desktop/src",
+        "apps/website/src"
+      ],
+      "cwd": ".",
+      "timeout_seconds": 600,
+      "stages": [
+        "change",
+        "release"
+      ],
+      "purpose": "Verify security scan for both PrintHub interfaces",
+      "reason": ""
+    },
+    {
+      "id": "authorization",
+      "category": "authorization",
+      "status": "not_applicable",
+      "command": [],
+      "cwd": ".",
+      "timeout_seconds": 600,
+      "stages": [
+        "change",
+        "release"
+      ],
+      "purpose": "",
+      "reason": "UI-only theme changes do not change database access or authorization decisions."
+    },
+    {
+      "id": "database",
+      "category": "database",
+      "status": "not_applicable",
+      "command": [],
+      "cwd": ".",
+      "timeout_seconds": 600,
+      "stages": [
+        "change",
+        "release"
+      ],
+      "purpose": "",
+      "reason": "UI-only theme changes do not change database access or authorization decisions."
+    },
+    {
+      "id": "workflow",
+      "category": "workflow",
+      "status": "configured",
+      "command": [
+        "node",
+        ".engineering/ui.mjs",
+        "workflow"
+      ],
+      "cwd": ".",
+      "timeout_seconds": 600,
+      "stages": [
+        "change",
+        "release"
+      ],
+      "purpose": "Verify workflow for both PrintHub interfaces",
+      "reason": ""
+    },
+    {
+      "id": "accessibility",
+      "category": "accessibility",
+      "status": "configured",
+      "command": [
+        "node",
+        ".engineering/ui.mjs",
+        "accessibility"
+      ],
+      "cwd": ".",
+      "timeout_seconds": 600,
+      "stages": [
+        "change",
+        "release"
+      ],
+      "purpose": "Verify accessibility for both PrintHub interfaces",
+      "reason": ""
+    }
+  ],
+  "review_file": ".engineering/review.json"
+}

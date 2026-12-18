@@ -1,0 +1,8 @@
+rules:
+  - id: unsafe-dom-insertion
+    languages: [typescript]
+    message: Review raw HTML insertion before rendering customer content
+    severity: ERROR
+    pattern-either:
+      - pattern: $EL.innerHTML = $HTML
+      - pattern: <$EL ... dangerouslySetInnerHTML={$HTML} ... />

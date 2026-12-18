@@ -1,3 +1,4 @@
+import { House, ListOrdered, Files, ArrowLeftRight, Scissors, Droplets, Printer, Settings as SettingsIcon, Store, QrCode, Upload, CircleCheck, Plus, Minus, ArrowRight, RotateCw, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import {
@@ -23,19 +24,19 @@ const load = <T,>(k: string, fb: T): T => { try { const v = localStorage.getItem
 const loadArr = <T,>(k: string): T[] => { try { return JSON.parse(localStorage.getItem(k) ?? "[]"); } catch { return []; } };
 
 type Page = "home" | "queue" | "files" | "transfer" | "pdf" | "ink" | "devices" | "settings" | "shop";
-const MAIN_NAV: { id: Page; label: string; icon: string }[] = [
-  { id: "home", label: "Home", icon: "⌂" },
-  { id: "queue", label: "Print queue", icon: "▦" },
-  { id: "files", label: "Files", icon: "📄" },
-  { id: "transfer", label: "Transfer", icon: "⇄" },
-  { id: "pdf", label: "PDF tools", icon: "✂" },
-  { id: "ink", label: "Ink saver", icon: "◐" },
-  { id: "devices", label: "Devices", icon: "🖨" },
-  { id: "settings", label: "Settings", icon: "⚙" },
+const MAIN_NAV: { id: Page; label: string; icon: LucideIcon }[] = [
+  { id: "home", label: "Home", icon: House },
+  { id: "queue", label: "Print queue", icon: ListOrdered },
+  { id: "files", label: "Files", icon: Files },
+  { id: "transfer", label: "Transfer", icon: ArrowLeftRight },
+  { id: "pdf", label: "PDF tools", icon: Scissors },
+  { id: "ink", label: "Ink saver", icon: Droplets },
+  { id: "devices", label: "Devices", icon: Printer },
+  { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
-const SHOP_NAV: { id: Page; label: string; hint: string } = { id: "shop", label: "Shop mode", hint: "Services, rates and reports" };
+const SHOP_NAV: { id: Page; label: string; icon: LucideIcon } = { id: "shop", label: "Shop mode", icon: Store };
 const STATUS: Record<JobStatus, { label: string; cls: string }> = {
-  received: { label: "New", cls: "violet" }, approved: { label: "New", cls: "violet" },
+  received: { label: "New", cls: "new-job" }, approved: { label: "New", cls: "new-job" },
   printing: { label: "Printing", cls: "blue" }, ready: { label: "Ready", cls: "green" },
   collected: { label: "Completed", cls: "muted" }, failed: { label: "Failed", cls: "red" }, cancelled: { label: "Cancelled", cls: "red" },
 };
@@ -115,7 +116,15 @@ export default function App() {
   }
   const setJob = (id: string, status: JobStatus) => setJobs((j) => j.map((x) => x.id === id ? { ...x, status } : x));
 
-  if (!authed) return <Auth onDone={(em) => { setAuthed(true); setEmail(em); localStorage.setItem(LS.auth, "1"); localStorage.setItem(LS.email, em); }} />;
+  const finishAuth = (em: string) => {
+    const prof = storedProfile();
+    if (prof?.shop_name) patch({ shopName: settings.shopName || prof.shop_name, ownerName: prof.display_name || settings.ownerName });
+    setAuthed(true);
+    setEmail(em);
+    localStorage.setItem(LS.auth, "1");
+    localStorage.setItem(LS.email, em);
+  };
+  if (!authed) return <Auth onDone={finishAuth} patch={patch} />;
   if (!settings.shopName) return <ShopSetup settings={settings} patch={patch} />;
 
   const ctx = { settings, patch, docs, setDocs, jobs, setJobs, addFiles, addBytes, queueDoc, setJob, flash, fail, setPage, email };
@@ -126,15 +135,15 @@ export default function App() {
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Main navigation">
-        <div className="brand-row"><div className="brand-icon" aria-hidden>🖨</div><span>PrintHub</span></div>
+        <div className="brand-row"><img className="brand-mark" src="/printhub.svg" alt="" width="36" height="36" /><span>PrintHub</span></div>
         {navMain.map((n) => (
-          <button key={n.id} type="button" className={"navbtn" + (page === n.id ? " on" : "")} onClick={() => setPage(n.id)}>
-            <span>{n.label}</span>
+          <button key={n.id} aria-label={n.label} title={n.label} aria-current={page === n.id ? "page" : undefined} type="button" className={"navbtn" + (page === n.id ? " on" : "")} onClick={() => setPage(n.id)}>
+            <n.icon size={20} aria-hidden /><span>{n.label}</span>
             {n.id === "queue" && queueBadge > 0 && <span className="nav-badge">{queueBadge}</span>}
           </button>
         ))}
         <div className="sidebar-foot">
-          <button type="button" className={"navbtn" + (page === "settings" ? " on" : "")} onClick={() => setPage("settings")}>Settings</button>
+          <button type="button" className={"navbtn" + (page === "settings" ? " on" : "")} onClick={() => setPage("settings")} aria-label="Settings" title="Settings"><SettingsIcon size={20} aria-hidden /><span>Settings</span></button>
           <button type="button" className="user-chip" onClick={() => setPage("settings")}>
             <strong>{userLabel}</strong>
             <span>{settings.shopName} · workspace</span>
@@ -172,29 +181,30 @@ const Head = ({ title, sub }: { title: string; sub: string }) => (
   <div className="pagehead"><h1>{title}</h1><div className="muted">{sub}</div></div>
 );
 const Toggle = ({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) => (
-  <label className="switch" aria-label={label}><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} /><span /></label>
+  <label className="switch" aria-label={label}><input type="checkbox" aria-label={label} checked={on} onChange={(e) => onChange(e.target.checked)} /><span /></label>
 );
 
-function Auth({ onDone }: { onDone: (email: string) => void }) {
+function Auth({ onDone, patch }: { onDone: (email: string) => void; patch: (p: Partial<Settings>) => void }) {
   const [mode, setMode] = useState<"in" | "up">("in");
-  const [email, setEmail] = useState(""); const [pw, setPw] = useState("");
+  const [email, setEmail] = useState(""); const [pw, setPw] = useState(""); const [shop, setShop] = useState("");
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const run = async (fn: () => Promise<void>) => { setBusy(true); setErr(""); try { await fn(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); } };
   return (
     <div className="authwrap"><div className="card authcard">
-      <h1>PrintHub</h1>
-      <p className="muted">Free for printing and internet shops. Sign in once, then work offline. Customer files stay on this computer only.</p>
-      {!apiConfigured && <div className="notice" style={{ marginBottom: 14 }}><strong>API not set.</strong> Add <code>VITE_API_URL</code> in <code>.env</code> (see README), or use <strong>Local test mode</strong> below to explore the UI.</div>}
+      <h1 className="brand-row"><img className="brand-mark" src="/printhub.svg" alt="" width="36" height="36" />PrintHub</h1>
+      <p className="muted">Shop counter app — sign in, then receive files, print, and manage the queue on this computer.</p>
+      {!apiConfigured && <div className="notice" style={{ marginBottom: 14 }}><strong>API not set.</strong> Create <code>apps/desktop/.env</code> with <code>VITE_API_URL=http://95.217.40.106:8800</code> (test server), or use <strong>Local test mode</strong>.</div>}
       {err && <div className="error" style={{ marginBottom: 12 }}>{err}</div>}
-      <div className="field"><label>Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@shop.com" /></div>
-      <div className="field"><label>Password</label><input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="••••••••" /></div>
-      {mode === "in" && <button className="btn" style={{ width: "100%" }} disabled={busy || !apiConfigured} onClick={() => run(async () => { const u = await apiLogin(email, pw); onDone(u.identities[0]?.email ?? email); })}>Sign in</button>}
-      {mode === "up" && <button className="btn" style={{ width: "100%" }} disabled={busy || !apiConfigured} onClick={() => run(async () => { const u = await apiRegister(email, pw); onDone(u.identities[0]?.email ?? email); })}>Create free account</button>}
+      {mode === "up" && <div className="field"><label htmlFor="shop">Shop name</label><input id="shop" value={shop} onChange={(e) => setShop(e.target.value)} placeholder="e.g. Sri Sai Xerox" /></div>}
+      <div className="field"><label htmlFor="email">Email</label><input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="demo@printhub.shop" /></div>
+      <div className="field"><label htmlFor="password">Password</label><input id="password" type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="••••••••" /></div>
+      {mode === "in" && <button type="button" className="btn" style={{ width: "100%" }} disabled={busy || !apiConfigured} onClick={() => run(async () => { const u = await apiLogin(email, pw); onDone(u.identities[0]?.email ?? email); })}>Sign in</button>}
+      {mode === "up" && <button type="button" className="btn" style={{ width: "100%" }} disabled={busy || !apiConfigured} onClick={() => run(async () => { const u = await apiRegister(email, pw, shop); patch({ shopName: shop || u.shop_name }); onDone(u.identities[0]?.email ?? email); })}>Create free account</button>}
       <div className="row" style={{ marginTop: 14 }}>
-        <button className="btn small secondary" onClick={() => setMode(mode === "up" ? "in" : "up")}>{mode === "up" ? "Already have an account" : "Create account"}</button>
+        <button type="button" className="btn small secondary" onClick={() => setMode(mode === "up" ? "in" : "up")}>{mode === "up" ? "Already have an account" : "Create account"}</button>
       </div>
-      <hr style={{ border: 0, borderTop: "1px solid var(--line)", margin: "18px 0" }} />
-      <button className="btn secondary" style={{ width: "100%" }} onClick={() => onDone("test-mode@local")}>Continue in local test mode</button>
+      <hr style={{ border: 0, borderTop: "1px solid var(--border)", margin: "18px 0" }} />
+      <button type="button" className="btn secondary" style={{ width: "100%" }} onClick={() => onDone("test-mode@local")}>Continue in local test mode</button>
       <p className="small muted">No server needed. For real use, create a free account when the API is running.</p>
     </div></div>
   );
@@ -204,20 +214,20 @@ function ShopSetup({ settings, patch }: { settings: Settings; patch: (p: Partial
   const [f, setF] = useState({ shopName: "", ownerName: "", phone: "", address: "", deviceName: "Office PC", shopMode: false });
   return (
     <div className="authwrap"><div className="card authcard">
-      <h1>Welcome to PrintHub</h1><p className="muted">Free printing workspace. Set a name for this computer and your shop or office.</p>
-      <div className="field"><label>Display name for this computer</label>
-        <input value={f.deviceName} onChange={(e) => setF({ ...f, deviceName: e.target.value })} placeholder="Office PC" /></div>
-      <div className="field"><label>Shop or workspace name *</label>
-        <input value={f.shopName} onChange={(e) => setF({ ...f, shopName: e.target.value })} placeholder="e.g. Sri Sai Xerox, Warangal" autoFocus /></div>
+      <img className="brand-mark" src="/printhub.svg" alt="" width="36" height="36" /><h1>Welcome to PrintHub</h1><p className="muted">Free printing workspace. Set a name for this computer and your shop or office.</p>
+      <div className="field"><label htmlFor="device">Display name for this computer</label>
+        <input id="device" value={f.deviceName} onChange={(e) => setF({ ...f, deviceName: e.target.value })} placeholder="Office PC" /></div>
+      <div className="field"><label htmlFor="workspace">Shop or workspace name *</label>
+        <input id="workspace" value={f.shopName} onChange={(e) => setF({ ...f, shopName: e.target.value })} placeholder="e.g. Sri Sai Xerox, Warangal" /></div>
       {(["ownerName", "phone"] as const).map((k) => (
-        <div className="field" key={k}><label>{{ ownerName: "Your name (optional)", phone: "Mobile (optional)" }[k]}</label>
-          <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></div>
+        <div className="field" key={k}><label htmlFor={k}>{{ ownerName: "Your name (optional)", phone: "Mobile (optional)" }[k]}</label>
+          <input id={k} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></div>
       ))}
       <label className="row" style={{ fontWeight: 500, color: "var(--text)", marginBottom: 14 }}>
         <input type="checkbox" style={{ width: "auto", minHeight: 0 }} checked={f.shopMode}
           onChange={(e) => setF({ ...f, shopMode: e.target.checked })} />
         Printing shop mode (services, rates, cyber café tools)</label>
-      <button className="btn block" disabled={!f.shopName.trim()} onClick={() => patch({ ...settings, ...f })}>Continue</button>
+      <button type="button" className="btn block" disabled={!f.shopName.trim()} onClick={() => patch({ ...settings, ...f })}>Continue</button>
     </div></div>
   );
 }
@@ -309,34 +319,31 @@ function HomePage({ c }: { c: Ctx }) {
       </div>
       <div className="row">
         <span className="status-pill">{c.settings.deviceName} · <span className="printer-ready">Online</span></span>
-        <button type="button" className="btn ghost small" onClick={() => setReceiveOpen(true)}>▣ Receive files</button>
-        <button type="button" className="btn small" onClick={() => input.current?.click()}>+ Add files</button>
+        <button type="button" className="btn ghost small" onClick={() => setReceiveOpen(true)}><QrCode size={16} aria-hidden /> Receive files</button>
+        <button type="button" className="btn small" onClick={() => input.current?.click()}><Plus size={16} aria-hidden /> Add files</button>
       </div>
     </div>
 
     <div className="hero-cards">
       <div className="card hero-card">
-        <h3>Receive from phone</h3>
+        <h3><QrCode size={18} aria-hidden /> Receive from phone</h3>
         <p className="small muted">Customer scans on shop Wi‑Fi</p>
         <div className="row" style={{ marginTop: 10 }}>
           {srv?.running && qr ? <img className="qr-mini" src={qr} alt="QR" /> : <button type="button" className="btn small" onClick={toggle}>{srv?.running ? "Stop" : "Start QR"}</button>}
         </div>
       </div>
-      <div
+      <button type="button"
         className={"card hero-card drop-hero" + (drag ? " over" : "")}
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); c.addFiles(e.dataTransfer.files); }}
         onClick={() => input.current?.click()}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => e.key === "Enter" && input.current?.click()}
       >
-        <strong>Open a document</strong>
-        <p className="small muted">Drag and drop PDF or image</p>
-      </div>
+        <strong><Upload size={18} aria-hidden /> Open a document</strong>
+        <span className="small muted">Drag and drop PDF or image</span>
+      </button>
       <button type="button" className="card hero-card ink-hero" style={{ textAlign: "left", border: "1px solid var(--border)" }} onClick={() => c.setPage("ink")}>
-        <h3>Ink saver</h3>
+        <h3><Droplets size={18} aria-hidden /> Ink saver</h3>
         <p className="small muted">Lighter backgrounds, readable text</p>
         <span className="pill green" style={{ marginTop: 8 }}>Smart mode</span>
       </button>
@@ -360,7 +367,7 @@ function HomePage({ c }: { c: Ctx }) {
           <div className="preview-toolbar">
             <div className="seg" style={{ maxWidth: 220 }}>
               <button type="button" className={previewMode === "original" ? "on" : ""} onClick={() => setPreviewMode("original")}>Original</button>
-              <button type="button" className={previewMode === "ink" ? "on" : ""} disabled={!isPdf || !inkOn} onClick={() => setPreviewMode("ink")}>Ink saver</button>
+              <button type="button" className={previewMode === "ink" ? "on" : ""} disabled={!isPdf || !inkOn} onClick={() => setPreviewMode("ink")}><Droplets size={18} aria-hidden /> Ink saver</button>
             </div>
           </div>
           <div className="preview-frame">
@@ -373,9 +380,9 @@ function HomePage({ c }: { c: Ctx }) {
           <div className="preview-foot">
             <span>{doc ? `1 / ${doc.pages}` : "—"}</span>
             <span className="row">
-              <button type="button" className="btn small secondary" onClick={() => setZoom((z) => Math.max(50, z - 10))}>−</button>
+              <button type="button" className="btn small secondary" onClick={() => setZoom((z) => Math.max(50, z - 10))} aria-label="Zoom out"><Minus size={16} aria-hidden /></button>
               {zoom}%
-              <button type="button" className="btn small secondary" onClick={() => setZoom((z) => Math.min(150, z + 10))}>+</button>
+              <button type="button" className="btn small secondary" onClick={() => setZoom((z) => Math.min(150, z + 10))} aria-label="Zoom in"><Plus size={16} aria-hidden /></button>
             </span>
           </div>
         </div>
@@ -386,27 +393,27 @@ function HomePage({ c }: { c: Ctx }) {
         <div className="panel-body print-form">
           {!doc && <p className="muted">Select a document.</p>}
           {doc && <>
-            <div className="field"><label>Printer</label>
-              <select value={printer} onChange={(e) => setPrinter(e.target.value)}>
+            <div className="field"><label htmlFor="printer">Printer</label>
+              <select id="printer" value={printer} onChange={(e) => setPrinter(e.target.value)}>
                 {printers.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
                 {!printers.length && <option value="">Default printer</option>}
               </select>
-              <span className="printer-ready">● Ready</span></div>
-            <div className="field"><label>Copies</label>
-              <input type="number" min={1} value={doc.options.copies}
+              <span className="printer-ready"><CircleCheck size={18} aria-hidden /> Ready</span></div>
+            <div className="field"><label htmlFor="copies">Copies</label>
+              <input id="copies" type="number" min={1} value={doc.options.copies}
                 onChange={(e) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: { ...y.options, copies: Math.max(1, Number(e.target.value) || 1) } } : y))} /></div>
             <div className="grid2">
-              <div className="field"><label>Pages</label>
-                <input placeholder={`All ${doc.pages}`} value={doc.options.pageRange}
+              <div className="field"><label htmlFor="pages">Pages</label>
+                <input id="pages" placeholder={`All ${doc.pages}`} value={doc.options.pageRange}
                   onChange={(e) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: { ...y.options, pageRange: e.target.value } } : y))} /></div>
-              <div className="field"><label>Paper</label>
-                <select value={doc.options.paper} onChange={(e) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: { ...y.options, paper: e.target.value as PrintOptions["paper"] } } : y))}>
+              <div className="field"><label htmlFor="paper">Paper</label>
+                <select id="paper" value={doc.options.paper} onChange={(e) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: { ...y.options, paper: e.target.value as PrintOptions["paper"] } } : y))}>
                   {["A4", "A3", "A5", "Legal"].map((p) => <option key={p}>{p}</option>)}</select></div>
-              <div className="field"><label>Colour</label>
-                <select value={doc.options.colour} onChange={(e) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: { ...y.options, colour: e.target.value as "bw" | "colour" } } : y))}>
+              <div className="field"><label htmlFor="colour">Colour</label>
+                <select id="colour" value={doc.options.colour} onChange={(e) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: { ...y.options, colour: e.target.value as "bw" | "colour" } } : y))}>
                   <option value="bw">Black &amp; white</option><option value="colour">Colour</option></select></div>
-              <div className="field"><label>Sides</label>
-                <select value={doc.options.sides} onChange={(e) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: { ...y.options, sides: e.target.value as "single" | "double" } } : y))}>
+              <div className="field"><label htmlFor="sides">Sides</label>
+                <select id="sides" value={doc.options.sides} onChange={(e) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: { ...y.options, sides: e.target.value as "single" | "double" } } : y))}>
                   <option value="single">Single-sided</option><option value="double">Double-sided</option></select></div>
             </div>
             <div className="spread">
@@ -416,7 +423,7 @@ function HomePage({ c }: { c: Ctx }) {
             {c.settings.pricingEnabled && total !== null && <div><div className="small muted">Order total</div><div className="order-total">₹{total.toFixed(2)}</div></div>}
             <div className="row" style={{ marginTop: "auto", paddingTop: 12 }}>
               <button type="button" className="btn secondary" style={{ flex: 1 }} onClick={() => pdf.download(doc.dataUrl, doc.name)}>Save PDF</button>
-              <button type="button" className="btn" style={{ flex: 1 }} onClick={() => c.queueDoc(doc)}>Print document</button>
+              <button type="button" className="btn" style={{ flex: 1 }} onClick={() => c.queueDoc(doc)}><Printer size={18} aria-hidden /> Print document</button>
             </div>
           </>}
         </div>
@@ -426,7 +433,7 @@ function HomePage({ c }: { c: Ctx }) {
     <section className="queue-section">
       <div className="spread" style={{ marginBottom: 12 }}>
         <strong>Print queue</strong>
-        <button type="button" className="linkish" onClick={() => c.setPage("queue")}>View queue →</button>
+        <button type="button" className="linkish" onClick={() => c.setPage("queue")}>View queue <ArrowRight size={16} aria-hidden /></button>
       </div>
       <table className="queue-table">
         <thead><tr><th>#</th><th>Document</th><th>Pages</th><th>Copies</th><th>Printer</th><th>Status</th><th>Time</th></tr></thead>
@@ -503,8 +510,8 @@ function InkPage({ c }: { c: Ctx }) {
     {pdfs.length === 0 && <div className="notice">Add a PDF under Files or Counter first.</div>}
     {pdfs.length > 0 && (
       <div className="field" style={{ maxWidth: 480 }}>
-        <label>Document</label>
-        <select value={doc?.id ?? ""} onChange={(e) => setSel(e.target.value)}>
+        <label htmlFor="document">Document</label>
+        <select id="document" value={doc?.id ?? ""} onChange={(e) => setSel(e.target.value)}>
           {pdfs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
       </div>
@@ -533,19 +540,19 @@ function DevicesPage(c: Ctx) {
   </>);
 }
 
-function OptionsEditor({ o, onChange, pricing }: { o: PrintOptions; onChange: (o: PrintOptions) => void; pricing: boolean }) {
+function OptionsEditor({ o, onChange }: { o: PrintOptions; onChange: (o: PrintOptions) => void }) {
   return (<div className="grid" style={{ gap: 10 }}>
-    <div><label>Colour {pricing ? "" : ""}</label><div className="seg">
-      <button className={o.colour === "bw" ? "on" : ""} onClick={() => onChange({ ...o, colour: "bw" })}>Black & white</button>
-      <button className={o.colour === "colour" ? "on" : ""} onClick={() => onChange({ ...o, colour: "colour" })}>Colour</button></div></div>
-    <div><label>Sides</label><div className="seg">
-      <button className={o.sides === "single" ? "on" : ""} onClick={() => onChange({ ...o, sides: "single" })}>Single-sided</button>
-      <button className={o.sides === "double" ? "on" : ""} onClick={() => onChange({ ...o, sides: "double" })}>Double-sided</button></div></div>
+    <div><span className="field-name">Colour</span><fieldset aria-label="Colour" className="seg">
+      <button type="button" aria-pressed={o.colour === "bw"} className={o.colour === "bw" ? "on" : ""} onClick={() => onChange({ ...o, colour: "bw" })}>Black & white</button>
+      <button type="button" aria-pressed={o.colour === "colour"} className={o.colour === "colour" ? "on" : ""} onClick={() => onChange({ ...o, colour: "colour" })}>Colour</button></fieldset></div>
+    <div><span className="field-name">Sides</span><fieldset aria-label="Sides" className="seg">
+      <button type="button" aria-pressed={o.sides === "single"} className={o.sides === "single" ? "on" : ""} onClick={() => onChange({ ...o, sides: "single" })}>Single-sided</button>
+      <button type="button" aria-pressed={o.sides === "double"} className={o.sides === "double" ? "on" : ""} onClick={() => onChange({ ...o, sides: "double" })}>Double-sided</button></fieldset></div>
     <div className="grid" style={{ gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
-      <div><label>Copies</label><input type="number" min={1} max={200} value={o.copies} onChange={(e) => onChange({ ...o, copies: Math.max(1, Number(e.target.value) || 1) })} /></div>
-      <div><label>Paper</label><select value={o.paper} onChange={(e) => onChange({ ...o, paper: e.target.value as PrintOptions["paper"] })}>
+      <div><label htmlFor="copies">Copies</label><input id="copies" type="number" min={1} max={200} value={o.copies} onChange={(e) => onChange({ ...o, copies: Math.max(1, Number(e.target.value) || 1) })} /></div>
+      <div><label htmlFor="paper">Paper</label><select id="paper" value={o.paper} onChange={(e) => onChange({ ...o, paper: e.target.value as PrintOptions["paper"] })}>
         {["A4", "A3", "A5", "Legal"].map((p) => <option key={p}>{p}</option>)}</select></div>
-      <div><label>Pages (blank = all)</label><input value={o.pageRange} placeholder="1-5, 8" onChange={(e) => onChange({ ...o, pageRange: e.target.value })} /></div>
+      <div><label htmlFor="pages-blank-all">Pages (blank = all)</label><input id="pages-blank-all" value={o.pageRange} placeholder="1-5, 8" onChange={(e) => onChange({ ...o, pageRange: e.target.value })} /></div>
     </div>
   </div>);
 }
@@ -556,33 +563,33 @@ function FilesPage(c: Ctx) {
   const doc = c.docs.find((d) => d.id === sel) ?? c.docs[0];
   return (<>
     <Head title="Files" sub="From customer QR or from this PC. Everything stays on this computer." />
-    <div className={"drop" + (over ? " over" : "")} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+    <section aria-label="Upload files" className={"drop" + (over ? " over" : "")} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); c.addFiles(e.dataTransfer.files); }}>
       <strong>Drop PDF / JPG / PNG here</strong><div className="muted small">or</div>
-      <button className="btn" onClick={() => input.current?.click()}>Choose files</button>
+      <button type="button" className="btn" onClick={() => input.current?.click()}><Upload size={18} aria-hidden /> Choose files</button>
       <input ref={input} type="file" multiple accept=".pdf,.jpg,.jpeg,.png" hidden onChange={(e) => e.target.files && c.addFiles(e.target.files)} />
       <div className="small muted" style={{ marginTop: 8 }}>Max 25 MB per file · auto-cleanup after {c.settings.retentionDays} day(s) · duplicates detected by hash</div>
-    </div>
+    </section>
     <div className="grid doc-split" style={{ marginTop: 16, alignItems: "start" }}>
       <div className="card"><h2>Workspace ({c.docs.length})</h2>
         {c.docs.length === 0 && <p className="muted">No documents yet.</p>}
-        <table><thead><tr><th>File</th><th>Pages</th><th>Size</th><th>Source</th><th></th></tr></thead><tbody>
+        <table className="queue-table"><thead><tr><th>File</th><th>Pages</th><th>Size</th><th>Source</th><th></th></tr></thead><tbody>
           {c.docs.map((d) => <tr key={d.id} onClick={() => setSel(d.id)} style={{ cursor: "pointer", background: doc?.id === d.id ? "#f2f7fc" : undefined }}>
             <td><strong>{d.name}</strong>{d.duplicate && <> <span className="pill amber">duplicate</span></>}<div className="small muted">{new Date(d.createdAt).toLocaleString()}</div></td>
             <td className="num">{d.pages}</td><td className="num">{fmtSize(d.size)}</td><td>{d.source}</td>
-            <td><button className="btn small danger" onClick={(e) => { e.stopPropagation(); c.setDocs((x) => x.filter((y) => y.id !== d.id)); }}>Delete</button></td></tr>)}
+            <td><button type="button" className="btn small danger" onClick={(e) => { e.stopPropagation(); c.setDocs((x) => x.filter((y) => y.id !== d.id)); }}>Delete</button></td></tr>)}
         </tbody></table>
       </div>
       {doc && <div className="card"><h2>{doc.name}</h2>
         {doc.mime.startsWith("image") ? <img className="preview" src={doc.dataUrl} alt={doc.name} />
           : <iframe className="preview" src={doc.dataUrl} title={doc.name} />}
-        <div style={{ marginTop: 14 }}><OptionsEditor o={doc.options} pricing={c.settings.pricingEnabled}
+        <div style={{ marginTop: 14 }}><OptionsEditor o={doc.options}
           onChange={(o) => c.setDocs((x) => x.map((y) => y.id === doc.id ? { ...y, options: o } : y))} /></div>
         {c.settings.pricingEnabled && <p><strong>Price: ₹{quote(c.settings, doc.pages, doc.options)}</strong> <span className="muted small">({doc.pages} pages)</span></p>}
         <div className="row" style={{ marginTop: 12 }}>
-          <button className="btn" onClick={() => c.queueDoc(doc)}>Send to print queue</button>
-          <button className="btn secondary" onClick={() => pdf.download(doc.dataUrl, doc.name)}>Download / export</button>
-          <button className="btn secondary" onClick={() => c.setPage("pdf")}>Open PDF tools</button>
+          <button type="button" className="btn" onClick={() => c.queueDoc(doc)}>Send to print queue</button>
+          <button type="button" className="btn secondary" onClick={() => pdf.download(doc.dataUrl, doc.name)}>Download / export</button>
+          <button type="button" className="btn secondary" onClick={() => c.setPage("pdf")}>Open PDF tools</button>
         </div>
       </div>}
     </div>
@@ -602,29 +609,29 @@ function Editor(c: Ctx) {
     {c.docs.length === 0 && <div className="notice">Add a document under Files or Counter first.</div>}
     {doc && <div className="grid two" style={{ alignItems: "start" }}>
       <div className="card"><h2>Document</h2>
-        <div className="field"><label>Select document</label>
-          <select value={doc.id} onChange={(e) => setSel(e.target.value)}>{c.docs.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.pages} pages)</option>)}</select></div>
+        <div className="field"><label htmlFor="select-document">Select document</label>
+          <select id="select-document" value={doc.id} onChange={(e) => setSel(e.target.value)}>{c.docs.map((d) => <option key={d.id} value={d.id}>{d.name} ({d.pages} pages)</option>)}</select></div>
         {doc.mime.startsWith("image") ? <img className="preview" src={doc.dataUrl} alt={doc.name} /> : <iframe className="preview" src={doc.dataUrl} title={doc.name} />}
-        <div className="field" style={{ marginTop: 12 }}><label>Page range for tools (blank = all, example 1-5, 8)</label>
-          <input value={range} onChange={(e) => setRange(e.target.value)} placeholder="All pages" /></div>
+        <div className="field" style={{ marginTop: 12 }}><label htmlFor="page-range-for-tools-blank-all-example-1-5-8">Page range for tools (blank = all, example 1-5, 8)</label>
+          <input id="page-range-for-tools-blank-all-example-1-5-8" value={range} onChange={(e) => setRange(e.target.value)} placeholder="All pages" /></div>
       </div>
       <div className="card"><h2>Tools</h2>
         <div className="grid" style={{ gap: 9 }}>
-          <button className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}-rotated.pdf`, await pdf.rotatePdf(doc.dataUrl, range)))}>Rotate pages 90°</button>
-          <button className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}-trimmed.pdf`, await pdf.deletePages(doc.dataUrl, range || "1")))}>Delete selected pages</button>
-          <button className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}-extract.pdf`, await pdf.extractPages(doc.dataUrl, range)))}>Extract / split pages</button>
-          <button className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}-compressed.pdf`, await pdf.compressPdf(doc.dataUrl)))}>Compress PDF (basic)</button>
+          <button type="button" className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}-rotated.pdf`, await pdf.rotatePdf(doc.dataUrl, range)))}><RotateCw size={18} aria-hidden /> Rotate pages 90°</button>
+          <button type="button" className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}-trimmed.pdf`, await pdf.deletePages(doc.dataUrl, range || "1")))}>Delete selected pages</button>
+          <button type="button" className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}-extract.pdf`, await pdf.extractPages(doc.dataUrl, range)))}>Extract / split pages</button>
+          <button type="button" className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}-compressed.pdf`, await pdf.compressPdf(doc.dataUrl)))}>Compress PDF (basic)</button>
           {doc.mime.startsWith("image") && <>
-            <button className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}.pdf`, await pdf.imageToPdf(doc.dataUrl)))}>Image to PDF (A4)</button>
-            <button className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}-passport.pdf`, await pdf.passportSheet(doc.dataUrl)))}>Passport photo sheet (8 copies)</button>
-            <button className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}-idcard.pdf`, await pdf.idCardSheet(doc.dataUrl)))}>ID card layout (front + back)</button>
+            <button type="button" className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}.pdf`, await pdf.imageToPdf(doc.dataUrl)))}>Image to PDF (A4)</button>
+            <button type="button" className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}-passport.pdf`, await pdf.passportSheet(doc.dataUrl)))}>Passport photo sheet (8 copies)</button>
+            <button type="button" className="btn secondary" disabled={busy} onClick={() => run(async () => c.addBytes(`${base(doc.name)}-idcard.pdf`, await pdf.idCardSheet(doc.dataUrl)))}>ID card layout (front + back)</button>
           </>}
         </div>
         <h3 style={{ marginTop: 20 }}>Merge PDFs</h3>
         {pdfs.map((d) => <label key={d.id} className="row" style={{ fontWeight: 400, color: "var(--text)", marginBottom: 6 }}>
           <input type="checkbox" style={{ width: "auto", minHeight: 0 }} checked={mergeSel.includes(d.id)}
             onChange={(e) => setMergeSel(e.target.checked ? [...mergeSel, d.id] : mergeSel.filter((x) => x !== d.id))} /> {d.name}</label>)}
-        <button className="btn" disabled={busy || mergeSel.length < 2}
+        <button type="button" className="btn" disabled={busy || mergeSel.length < 2}
           onClick={() => run(async () => c.addBytes("merged.pdf", await pdf.mergePdfs(c.docs.filter((d) => mergeSel.includes(d.id)).map((d) => d.dataUrl))))}>
           Merge selected ({mergeSel.length})</button>
         <p className="small muted">Crop, rearrange, annotations and pages-per-sheet: planned native tools. Passport/ID/compress above are basic working implementations — check the sheet before printing.</p>
@@ -669,12 +676,12 @@ function InkSaverPanel({ c, doc, open }: { c: Ctx; doc: DocItem; open?: boolean 
       <div style={{ marginTop: 14 }}>
         {!isPdf && <p className="muted small">Select a PDF document above to use ink saver.</p>}
         {isPdf && <>
-          <div className="field"><label>Mode</label>
-            <select value={mode} onChange={(e) => { setMode(e.target.value as InkMode); setPrev(null); }}>
+          <div className="field"><label htmlFor="mode">Mode</label>
+            <select id="mode" value={mode} onChange={(e) => { setMode(e.target.value as InkMode); setPrev(null); }}>
               {INK_MODES.map((m) => <option key={m.id} value={m.id}>{m.label} — {m.hint}</option>)}
             </select></div>
-          {mode === "custom" && <div className="field"><label>Strength: {strength}%</label>
-            <input type="range" min={5} max={100} value={strength} onChange={(e) => setStrength(Number(e.target.value))} /></div>}
+          {mode === "custom" && <div className="field"><label htmlFor="strength-strength">Strength: {strength}%</label>
+            <input id="strength-strength" type="range" min={5} max={100} value={strength} onChange={(e) => setStrength(Number(e.target.value))} /></div>}
           {(mode === "smart" || mode === "custom") && <label className="row" style={{ fontWeight: 400, color: "var(--text)", marginBottom: 10 }}>
             <input type="checkbox" style={{ width: "auto", minHeight: 0 }} checked={grey} onChange={(e) => setGrey(e.target.checked)} />
             Convert photo-like areas to grayscale</label>}
@@ -685,14 +692,14 @@ function InkSaverPanel({ c, doc, open }: { c: Ctx; doc: DocItem; open?: boolean 
             ? "Protected: print the original exactly. Use this for official documents, QR codes, barcodes, signatures and stamps."
             : "Standard: original document prints unchanged. Choose Smart Saver or Economy to preview an optimized copy."}</p>}
           <div className="row">
-            <button className="btn secondary" disabled={busy || noChange} onClick={doPreview}>{busy ? "Working…" : "Preview original vs optimized"}</button>
-            <button className="btn" disabled={busy || noChange} onClick={doApply}>Apply — save ink-saver copy</button>
-            {prev && <button className="btn secondary" disabled={busy} onClick={() => setPrev(null)}>Discard preview</button>}
+            <button type="button" className="btn secondary" disabled={busy || noChange} onClick={doPreview}>{busy ? "Working…" : "Preview original vs optimized"}</button>
+            <button type="button" className="btn" disabled={busy || noChange} onClick={doApply}>Apply — save ink-saver copy</button>
+            {prev && <button type="button" className="btn secondary" disabled={busy} onClick={() => setPrev(null)}>Discard preview</button>}
           </div>
           {prev && <>
             <div className="grid two" style={{ marginTop: 14, alignItems: "start" }}>
-              <div><label>Original (page 1)</label><img className="preview" src={prev.originalUrl} alt="Original page 1" /></div>
-              <div><label>Optimized (page 1)</label><img className="preview" src={prev.optimizedUrl} alt="Optimized page 1" /></div>
+              <div><span className="field-name">Original (page 1)</span><img className="preview" src={prev.originalUrl} alt="Original page 1" /></div>
+              <div><span className="field-name">Optimized (page 1)</span><img className="preview" src={prev.optimizedUrl} alt="Optimized page 1" /></div>
             </div>
             <p style={{ marginTop: 10 }}><strong>Illustrative ink index: {prev.stats.beforeIndex} → {prev.stats.afterIndex}</strong>
               {" "}({prev.stats.reductionPct}% theoretical reduction, page 1 estimate)</p>
@@ -710,7 +717,7 @@ function QueueJobActions({ c, j, doPrint }: { c: Ctx; j: Job; doPrint: (job: Job
     <div className="row job-actions">
       {j.status === "received" && <><button type="button" className="btn small" onClick={() => c.setJob(j.id, "approved")}>Approve</button>
         <button type="button" className="btn small danger" onClick={() => c.setJob(j.id, "cancelled")}>Reject</button></>}
-      {j.status === "approved" && <button type="button" className="btn small" onClick={() => doPrint(j)}>Print</button>}
+      {j.status === "approved" && <button type="button" className="btn small" onClick={() => doPrint(j)}><Printer size={18} aria-hidden /> Print</button>}
       {j.status === "printing" && <button type="button" className="btn small" onClick={() => c.setJob(j.id, "ready")}>Mark ready</button>}
       {j.status === "ready" && <button type="button" className="btn small" onClick={() => c.setJob(j.id, "collected")}>Collected</button>}
       {j.status === "failed" && <button type="button" className="btn small" onClick={() => c.setJob(j.id, "approved")}>Review & retry</button>}
@@ -744,9 +751,9 @@ function Queue(c: Ctx) {
   return (<>
     <Head title="Print list" sub="New → Approve → Print → Ready → Customer collects token." />
     <div className="card" style={{ marginBottom: 16 }}><div className="row">
-      <div style={{ minWidth: 240, flex: 1 }}><label>Printer (blank = default)</label>
-        <input value={printer} onChange={(e) => setPrinter(e.target.value)} placeholder="Default printer" /></div>
-      <button className="btn secondary" onClick={() => c.setPage("devices")}>Devices</button>
+      <div style={{ minWidth: 240, flex: 1 }}><label htmlFor="printer-blank-default">Printer (blank = default)</label>
+        <input id="printer-blank-default" value={printer} onChange={(e) => setPrinter(e.target.value)} placeholder="Default printer" /></div>
+      <button type="button" className="btn secondary" onClick={() => c.setPage("devices")}>Devices</button>
     </div></div>
     <div className="card">
       {c.jobs.length === 0 && <p className="muted empty-hint">Queue is empty. Add a document or let a customer scan your shop QR.</p>}
@@ -799,14 +806,14 @@ function Services(c: Ctx & { embedded?: boolean }) {
           {s.id === "browsing" && s.enabled && <div style={{ margin: "10px 0" }}>
             <div className="timer">{mmss}</div>
             <div className="row">
-              <button className="btn small" onClick={() => setTimerOn(!timerOn)}>{timerOn ? "Pause" : secs ? "Resume" : "Start session"}</button>
-              <button className="btn small secondary" disabled={!secs} onClick={() => { setQty({ ...qty, browsing: Math.max(1, Math.ceil(secs / 1800)) }); setTimerOn(false); }}>Stop & bill ({Math.max(1, Math.ceil(secs / 1800))} × 30 min)</button>
-              <button className="btn small secondary" onClick={() => { setSecs(0); setTimerOn(false); }}>Reset</button>
+              <button type="button" className="btn small" onClick={() => setTimerOn(!timerOn)}>{timerOn ? "Pause" : secs ? "Resume" : "Start session"}</button>
+              <button type="button" className="btn small secondary" disabled={!secs} onClick={() => { setQty({ ...qty, browsing: Math.max(1, Math.ceil(secs / 1800)) }); setTimerOn(false); }}>Stop & bill ({Math.max(1, Math.ceil(secs / 1800))} × 30 min)</button>
+              <button type="button" className="btn small secondary" onClick={() => { setSecs(0); setTimerOn(false); }}>Reset</button>
             </div></div>}
           {s.enabled && <div className="row">
-            <div style={{ width: 110 }}><label>Qty ({s.unit})</label>
-              <input type="number" min={1} value={qty[s.id] ?? 1} onChange={(e) => setQty({ ...qty, [s.id]: Math.max(1, Number(e.target.value) || 1) })} /></div>
-            <button className="btn" onClick={() => addJob(s.id)}>New job</button>
+            <div style={{ width: 110 }}><label htmlFor={"qty-" + s.id}>Qty ({s.unit})</label>
+              <input id={"qty-" + s.id} type="number" min={1} value={qty[s.id] ?? 1} onChange={(e) => setQty({ ...qty, [s.id]: Math.max(1, Number(e.target.value) || 1) })} /></div>
+            <button type="button" className="btn" onClick={() => addJob(s.id)}>New job</button>
             {c.settings.pricingEnabled && <strong>₹{s.price * Math.max(1, qty[s.id] ?? 1)}</strong>}
           </div>}
         </div>
@@ -818,8 +825,8 @@ function Services(c: Ctx & { embedded?: boolean }) {
 function Pricing(c: Ctx & { embedded?: boolean }) {
   const s = c.settings;
   const num = (k: "bwRate" | "colourRate" | "bwDuplexRate" | "colourDuplexRate" | "minimumOrder", label: string) => (
-    <div className="field"><label>{label}</label>
-      <input type="number" min={0} step="0.5" value={s[k]} onChange={(e) => c.patch({ [k]: Number(e.target.value) || 0 })} /></div>
+    <div className="field"><label htmlFor={k}>{label}</label>
+      <input id={k} type="number" min={0} step="0.5" value={s[k]} onChange={(e) => c.patch({ [k]: Number(e.target.value) || 0 })} /></div>
   );
   const today = c.jobs.filter((j) => new Date(j.createdAt).toDateString() === new Date().toDateString() && j.status !== "cancelled");
   const month = c.jobs.filter((j) => { const d = new Date(j.createdAt), n = new Date(); return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear() && j.status !== "cancelled"; });
@@ -839,8 +846,8 @@ function Pricing(c: Ctx & { embedded?: boolean }) {
           <p className="small muted">A3 = 2× A4 · Legal = 1.5× · A5 = 0.6×. Restart the QR server after changing rates so the customer page updates.</p>
         </div>
         <div className="card"><h2>Service prices (₹)</h2>
-          {s.services.map((sv) => <div className="field" key={sv.id}><label>{sv.name} / {sv.unit}</label>
-            <input type="number" min={0} value={sv.price} onChange={(e) => c.patch({ services: s.services.map((x) => x.id === sv.id ? { ...x, price: Number(e.target.value) || 0 } : x) })} /></div>)}
+          {s.services.map((sv) => <div className="field" key={sv.id}><label htmlFor={"price-" + sv.id}>{sv.name} / {sv.unit}</label>
+            <input id={"price-" + sv.id} type="number" min={0} value={sv.price} onChange={(e) => c.patch({ services: s.services.map((x) => x.id === sv.id ? { ...x, price: Number(e.target.value) || 0 } : x) })} /></div>)}
         </div>
       </div>
       <div className="grid kpis" style={{ marginTop: 16 }}>
@@ -864,9 +871,9 @@ function Printers(c: Ctx & { embedded?: boolean }) {
     {!c.embedded && <Head title="Printers" sub="Detected from this computer (Windows spooler / macOS CUPS). Existing printers only — no new hardware." />}
     <div className={c.embedded ? "card" : "card"}>
       <div className="spread"><h2 style={{ margin: 0 }}>Connected printers</h2>
-        <button className="btn secondary" disabled={busy} onClick={detect}>{busy ? "Detecting…" : "Detect again"}</button></div>
+        <button type="button" className="btn secondary" disabled={busy} onClick={detect}>{busy ? "Detecting…" : "Detect again"}</button></div>
       {!inTauri && <div className="notice" style={{ margin: "12px 0" }}>Browser review mode — showing samples. Real detection runs in the installed Windows/macOS app.</div>}
-      <table><thead><tr><th>Name</th><th>Status</th><th>Default</th></tr></thead><tbody>
+      <table className="queue-table"><thead><tr><th>Name</th><th>Status</th><th>Default</th></tr></thead><tbody>
         {list.map((p) => <tr key={p.name}><td><strong>{p.name}</strong></td>
           <td><span className={"pill " + (/ready|idle|normal/i.test(p.status) ? "green" : "amber")}>{p.status}</span></td>
           <td>{p.is_default ? <span className="pill blue">Default</span> : ""}</td></tr>)}
@@ -880,20 +887,20 @@ function Printers(c: Ctx & { embedded?: boolean }) {
 function SettingsPage(c: Ctx & { onSignOut: () => void }) {
   const s = c.settings;
   const field = (k: "shopName" | "ownerName" | "phone" | "address", label: string) => (
-    <div className="field"><label>{label}</label><input value={s[k]} onChange={(e) => c.patch({ [k]: e.target.value })} /></div>
+    <div className="field"><label htmlFor={k}>{label}</label><input id={k} value={s[k]} onChange={(e) => c.patch({ [k]: e.target.value })} /></div>
   );
   return (<>
     <Head title="Settings" sub="Profile, privacy, appearance and account." />
     <div className="grid two" style={{ alignItems: "start" }}>
       <div className="card"><h2>Workspace</h2>
-        <div className="field"><label>Computer name</label>
-          <input value={s.deviceName} onChange={(e) => c.patch({ deviceName: e.target.value })} /></div>
+        <div className="field"><label htmlFor="computer-name">Computer name</label>
+          <input id="computer-name" value={s.deviceName} onChange={(e) => c.patch({ deviceName: e.target.value })} /></div>
         {field("shopName", "Shop / workspace name")}{field("ownerName", "Owner")}{field("phone", "Mobile")}{field("address", "Address")}
         <div className="spread" style={{ marginTop: 14 }}><span>Printing shop mode</span>
           <Toggle label="Shop mode" on={s.shopMode} onChange={(v) => c.patch({ shopMode: v })} /></div>
         <p className="small muted">Shop mode shows services and billing in the sidebar.</p>
-        <div className="field" style={{ marginTop: 14 }}><label>Auto-delete files after (days)</label>
-          <input type="number" min={0} value={s.retentionDays} onChange={(e) => c.patch({ retentionDays: Math.max(0, Number(e.target.value) || 0) })} /></div>
+        <div className="field" style={{ marginTop: 14 }}><label htmlFor="auto-delete-files-after-days">Auto-delete files after (days)</label>
+          <input id="auto-delete-files-after-days" type="number" min={0} value={s.retentionDays} onChange={(e) => c.patch({ retentionDays: Math.max(0, Number(e.target.value) || 0) })} /></div>
         <p className="small muted">Customer QR receive: use <button type="button" className="linkish" onClick={() => c.setPage("transfer")}>Transfer</button> or Counter → Receive files.</p>
       </div>
       <div className="card"><h2>Appearance</h2>
@@ -901,14 +908,14 @@ function SettingsPage(c: Ctx & { onSignOut: () => void }) {
           <Toggle label="Dark mode" on={s.darkMode} onChange={(v) => c.patch({ darkMode: v })} /></div>
         {s.shopMode && <div className="spread" style={{ marginTop: 18 }}><span>Enable pricing (₹)</span>
           <Toggle label="Pricing" on={s.pricingEnabled} onChange={(v) => c.patch({ pricingEnabled: v })} /></div>}
-        <div className="field" style={{ marginTop: 14 }}><label>QR server port</label>
-          <input type="number" value={s.serverPort} onChange={(e) => c.patch({ serverPort: Number(e.target.value) || 8791 })} /></div>
+        <div className="field" style={{ marginTop: 14 }}><label htmlFor="qr-server-port">QR server port</label>
+          <input id="qr-server-port" type="number" value={s.serverPort} onChange={(e) => c.patch({ serverPort: Number(e.target.value) || 8791 })} /></div>
       </div>
       <div className="card"><h2>Account</h2>
         <p className="small muted">Signed in as <strong>{c.email || "local test mode"}</strong>. Free account; works offline after first login. Server holds account + linked-device registration only.</p>
         <div className="row">
-          <button className="btn secondary" onClick={c.onSignOut}>Sign out</button>
-          <button className="btn danger" onClick={async () => { if (confirm("Delete your account? Local documents stay on this computer.")) { try { await deleteAccount(); c.onSignOut(); } catch (e) { c.fail(e); } } }}>Delete account</button>
+          <button type="button" className="btn secondary" onClick={c.onSignOut}>Sign out</button>
+          <button type="button" className="btn danger" onClick={async () => { if (confirm("Delete your account? Local documents stay on this computer.")) { try { await deleteAccount(); c.onSignOut(); } catch (e) { c.fail(e); } } }}>Delete account</button>
         </div>
       </div>
       <div className="card"><h2>About</h2>
@@ -935,14 +942,14 @@ function MyDevices({ c, embedded }: { c: Ctx; embedded?: boolean }) {
       {!signedIn && <div className="notice">Sign in with your account (not test mode) to see and link devices.</div>}
       {signedIn && <>
         {devs.length === 0 && <p className="muted small">No linked devices yet.</p>}
-        {devs.map((d) => <div className="spread" key={d.id} style={{ padding: "7px 0", borderBottom: "1px solid var(--line)" }}>
+        {devs.map((d) => <div className="spread" key={d.id} style={{ padding: "7px 0", borderBottom: "1px solid var(--border)" }}>
           <span><strong>{d.name}</strong> <span className="muted small">{d.platform} · {d.printers.length} printer(s)</span></span>
           <span className="row"><span className={"pill " + (d.online ? "green" : "")}>{d.online ? "Online" : "Offline"}</span>
-            <button className="btn small danger" onClick={async () => { if (confirm(`Disconnect ${d.name}?`)) { try { await revokeDevice(d.id); load(); } catch (e) { c.fail(e); } } }}>Disconnect</button></span>
+            <button type="button" className="btn small danger" onClick={async () => { if (confirm(`Disconnect ${d.name}?`)) { try { await revokeDevice(d.id); load(); } catch (e) { c.fail(e); } } }}>Disconnect</button></span>
         </div>)}
         <div className="row" style={{ marginTop: 12 }}>
-          <button className="btn secondary" onClick={async () => { try { await registerThisDevice(c.settings.shopName || "This computer", navigator.platform); load(); c.flash("This computer registered."); } catch (e) { c.fail(e); } }}>Register this computer</button>
-          <button className="btn" onClick={async () => { try { setPair(await createPairingCode()); } catch (e) { c.fail(e); } }}>Link new computer (QR)</button>
+          <button type="button" className="btn secondary" onClick={async () => { try { await registerThisDevice(c.settings.shopName || "This computer", navigator.platform); load(); c.flash("This computer registered."); } catch (e) { c.fail(e); } }}>Register this computer</button>
+          <button type="button" className="btn" onClick={async () => { try { setPair(await createPairingCode()); } catch (e) { c.fail(e); } }}>Link new computer (QR)</button>
         </div>
         {pair && <div style={{ marginTop: 12 }}>
           {qr && <img src={qr} alt="Device pairing QR" width={180} height={180} />}

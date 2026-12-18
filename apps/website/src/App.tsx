@@ -1,3 +1,4 @@
+import { Download, UserPlus, Menu, QrCode, Upload, Printer, TicketCheck, ShieldCheck, Droplets, FilePenLine, Monitor, Store, KeyRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   apiConfigured, createPairingCode, listDevices, login, register, revokeDevice,
@@ -7,20 +8,20 @@ import {
 type View = "home" | "login" | "register" | "dashboard" | "downloads";
 
 const FEATURES = [
-  ["QR file transfer", "Customer scans the shop QR, uploads from their phone browser over shop Wi-Fi. No app, no account, no cloud upload."],
-  ["Documents stay local", "Files, editing, billing and reports live on the shop computer. The server only holds accounts and linked devices."],
-  ["Smart Ink Saver (optional)", "Lightens heavy backgrounds and fills while protecting text, QR codes and signatures. Off by default; savings shown are illustrative estimates until verified on your printer."],
-  ["Document editor", "Rotate, merge, extract and delete pages, image-to-PDF, passport and ID layouts — originals always unchanged."],
-  ["Multiple computers, one account", "Link shop PC, office PC and laptop to one profile with a pairing code, like WhatsApp linked devices. Revoke any device anytime."],
-  ["Internet-shop tools", "Photocopy, scan-to-PDF, lamination, binding, DTP and browsing timer. Pricing and billing are optional and off by default."],
-];
+  [QrCode, "QR file transfer", "Customer scans the shop QR, uploads from their phone browser over shop Wi-Fi. No app, no account, no cloud upload."],
+  [ShieldCheck, "Documents stay local", "Files, editing, billing and reports live on the shop computer. The server only holds accounts and linked devices."],
+  [Droplets, "Smart Ink Saver (optional)", "Lightens heavy backgrounds and fills while protecting text, QR codes and signatures. Off by default; savings shown are illustrative estimates until verified on your printer."],
+  [FilePenLine, "Document editor", "Rotate, merge, extract and delete pages, image-to-PDF, passport and ID layouts — originals always unchanged."],
+  [Monitor, "Multiple computers, one account", "Link shop PC, office PC and laptop to one profile with a pairing code, like WhatsApp linked devices. Revoke any device anytime."],
+  [Store, "Internet-shop tools", "Photocopy, scan-to-PDF, lamination, binding, DTP and browsing timer. Pricing and billing are optional and off by default."],
+] as const;
 
 const STEPS = [
-  ["1. Scan", "Customer scans the QR code at your counter."],
-  ["2. Upload", "They send the file from their phone over your shop Wi-Fi."],
-  ["3. Print", "You approve and print on your existing printer."],
-  ["4. Collect", "Customer collects with their token. Files auto-delete."],
-];
+  [QrCode, "1. Scan", "Customer scans the QR code at your counter."],
+  [Upload, "2. Upload", "They send the file from their phone over your shop Wi-Fi."],
+  [Printer, "3. Print", "You approve and print on your existing printer."],
+  [TicketCheck, "4. Collect", "Customer collects with their token. Files auto-delete."],
+] as const;
 
 const FAQS = [
   ["Is PrintHub really free?", "Yes. The desktop app is free with all features. There is no subscription and no per-order commission."],
@@ -43,7 +44,7 @@ function SiteNav({
   const signedOut = (
     <>
       <button type="button" onClick={() => nav("login")}>Login</button>
-      <button type="button" className="btn" onClick={() => nav("register")}>Create free account</button>
+      <button type="button" className="btn" onClick={() => nav("register")}><UserPlus size={18} aria-hidden /> Create free account</button>
     </>
   );
   const signedIn = (
@@ -55,18 +56,19 @@ function SiteNav({
   return (
     <>
       <header className="nav">
-        <button type="button" className="brand" onClick={() => nav("home")}>PrintHub</button>
+        <button type="button" className="brand" onClick={() => nav("home")}><img className="brand-mark" src="/printhub.svg" alt="" width="36" height="36" />PrintHub</button>
         <nav className="nav-links" aria-label="Main">
           <button type="button" onClick={() => nav("home")}>Home</button>
           <button type="button" onClick={() => nav("downloads")}>Downloads</button>
           {profile ? signedIn : signedOut}
         </nav>
         <button type="button" className="menu-btn" aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen((o) => !o)}>
-          Menu
+          <Menu size={18} aria-hidden /> Menu
         </button>
       </header>
-      <div className={"mobile-drawer" + (open ? " open" : "")} id="mobile-menu" role="presentation" onClick={() => setOpen(false)}>
-        <div className="drawer-panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Menu">
+      <div className={"mobile-drawer" + (open ? " open" : "")} id="mobile-menu">
+        <button type="button" className="dismiss-layer" aria-label="Dismiss" onClick={() => setOpen(false)} />
+        <div className="drawer-panel" role="dialog" aria-label="Menu">
           <button type="button" onClick={() => nav("home")}>Home</button>
           <button type="button" onClick={() => nav("downloads")}>Downloads</button>
           {profile ? (
@@ -102,7 +104,7 @@ export default function App() {
       {(view === "login" || view === "register") && (
         <Auth mode={view} go={go} onDone={(p) => { setProfile(p); go("dashboard"); }} />
       )}
-      {view === "dashboard" && profile && <Dashboard profile={profile} />}
+      {view === "dashboard" && profile && <Dashboard profile={profile} go={go} />}
       {view === "dashboard" && !profile && <Auth mode="login" go={go} onDone={(p) => { setProfile(p); go("dashboard"); }} />}
       {view === "downloads" && <Downloads />}
       </div>
@@ -120,15 +122,15 @@ function Home({ go, signedIn }: { go: (v: View) => void; signedIn: boolean }) {
     <main>
       <section className="hero">
         <p className="eyebrow">Free desktop app for printing shops</p>
-        <h1>Scan. Upload. Print. Collect.</h1>
+        <h1>Scan. Upload. <span>Print.</span> Collect.</h1>
         <p className="lead">
           Customers send documents from their phone by QR over your shop Wi-Fi.
           You edit, print and bill from one neat desktop app — documents never
           leave your computer.
         </p>
         <div className="row">
-          <button className="btn big" onClick={() => go("downloads")}>Download free</button>
-          {!signedIn && <button className="btn ghost big" onClick={() => go("register")}>Create free account</button>}
+          <button type="button" className="btn big" onClick={() => go("downloads")}><Download size={18} aria-hidden /> Download free</button>
+          {!signedIn && <button type="button" className="btn ghost big" onClick={() => go("register")}><UserPlus size={18} aria-hidden /> Create free account</button>}
         </div>
         <p className="muted small">Shop PC: Windows &amp; macOS · Customers use phone browser · No subscription</p>
       </section>
@@ -136,8 +138,8 @@ function Home({ go, signedIn }: { go: (v: View) => void; signedIn: boolean }) {
       <section className="section">
         <h2>How it works</h2>
         <div className="grid steps">
-          {STEPS.map(([t, d]) => (
-            <article className="card" key={t}><h3>{t}</h3><p>{d}</p></article>
+          {STEPS.map(([Icon, t, d]) => (
+            <article className="card" key={t}><Icon className="feature-icon" aria-hidden /><h3>{t}</h3><p>{d}</p></article>
           ))}
         </div>
       </section>
@@ -145,8 +147,8 @@ function Home({ go, signedIn }: { go: (v: View) => void; signedIn: boolean }) {
       <section className="section">
         <h2>Everything your shop needs</h2>
         <div className="grid">
-          {FEATURES.map(([t, d]) => (
-            <article className="card" key={t}><h3>{t}</h3><p>{d}</p></article>
+          {FEATURES.map(([Icon, t, d]) => (
+            <article className="card" key={t}><Icon className="feature-icon" aria-hidden /><h3>{t}</h3><p>{d}</p></article>
           ))}
         </div>
       </section>
@@ -179,14 +181,15 @@ function Auth({ mode, go, onDone }: { mode: "login" | "register"; go: (v: View) 
     <main className="section narrow">
       <form className="card form" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <h2>{mode === "register" ? "Create free account" : "Login"}</h2>
-        {!apiConfigured && <p className="notice">Set <code>VITE_API_URL</code> when starting the website (see README). Start the API with <code>./scripts/dev-api.sh</code> first.</p>}
+        <p className="muted small">Sign in here to manage devices. To print at the counter, install and open the <strong>desktop app</strong> with the same login.</p>
+        {!apiConfigured && <p className="notice">API URL missing on this site build. On the test server use the hosted site at port <strong>8810</strong>, not a stale local build.</p>}
         {mode === "register" && (
           <label>Shop name<input value={shop} onChange={(e) => setShop(e.target.value)} placeholder="e.g. Sri Sai Xerox" /></label>
         )}
         <label>Email<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
         <label>Password<input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === "register" ? "new-password" : "current-password"} /></label>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn big" disabled={busy}>{busy ? "Please wait…" : mode === "register" ? "Create account" : "Login"}</button>
+        <button type="submit" className="btn big" disabled={busy}>{busy ? "Please wait…" : mode === "register" ? "Create account" : "Login"}</button>
         <p className="muted small">
           {mode === "register" ? "Already have an account? " : "New to PrintHub? "}
           <button type="button" className="link" onClick={() => go(mode === "register" ? "login" : "register")}>
@@ -198,7 +201,7 @@ function Auth({ mode, go, onDone }: { mode: "login" | "register"; go: (v: View) 
   );
 }
 
-function Dashboard({ profile }: { profile: Profile }) {
+function Dashboard({ profile, go }: { profile: Profile; go: (v: View) => void }) {
   const [devices, setDevices] = useState<DeviceInfo[] | null>(null);
   const [error, setError] = useState("");
   const [pairing, setPairing] = useState<{ code: string; qr_payload: string; expires_in_minutes: number } | null>(null);
@@ -206,7 +209,18 @@ function Dashboard({ profile }: { profile: Profile }) {
   useEffect(() => { void load(); }, []);
   return (
     <main className="section">
-      <h2>{profile.shop_name || profile.display_name || "My shop"}</h2>
+      <article className="card notice-app">
+        <h2 className="notice-app-title">This page is your online account — not the shop counter</h2>
+        <p>
+          Printing, QR receive, queue, and customer files run in the <strong>PrintHub desktop app</strong> on your shop PC.
+          Use the same email and password there to sign in.
+        </p>
+        <div className="row">
+          <button type="button" className="btn ghost" onClick={() => go("downloads")}><Download size={18} aria-hidden /> Get the desktop app</button>
+        </div>
+      </article>
+      <h2>{profile.shop_name || profile.display_name || "My account"}</h2>
+      <p className="muted">Linked computers and pairing codes — for the desktop app on each shop PC.</p>
       <div className="grid two">
         <article className="card">
           <h3>Linked accounts</h3>
@@ -222,7 +236,7 @@ function Dashboard({ profile }: { profile: Profile }) {
           {pairing ? (
             <p className="code">{pairing.code}<span className="muted small"> valid {pairing.expires_in_minutes} minutes, single use</span></p>
           ) : (
-            <button className="btn" onClick={() => createPairingCode().then(setPairing).catch((e) => setError(e.message))}>Create pairing code</button>
+            <button type="button" className="btn" onClick={() => createPairingCode().then(setPairing).catch((e) => setError(e.message))}><KeyRound size={18} aria-hidden /> Create pairing code</button>
           )}
         </article>
       </div>
@@ -238,7 +252,7 @@ function Dashboard({ profile }: { profile: Profile }) {
             <p className="muted small">{d.platform}{d.last_seen_at ? ` · last seen ${new Date(d.last_seen_at).toLocaleString()}` : ""}</p>
             <p className="small">{d.printers.length ? d.printers.map((p) => p.name ?? "Printer").join(", ") : "No printers reported"}</p>
             {!d.revoked && (
-              <button className="btn ghost" onClick={() => revokeDevice(d.id).then(load).catch((e) => setError(e.message))}>
+              <button type="button" className="btn ghost" onClick={() => revokeDevice(d.id).then(load).catch((e) => setError(e.message))}>
                 Disconnect device
               </button>
             )}
@@ -262,12 +276,12 @@ function Downloads() {
         <article className="card">
           <h3>Windows (shop PC)</h3>
           <p>Windows 10/11 · MSI or EXE · connects to your installed printers.</p>
-          <a className="btn" href="https://github.com/mani1028/printhub/releases" target="_blank" rel="noreferrer">Windows downloads</a>
+          <a className="btn" href="https://github.com/mani1028/printhub/releases" target="_blank" rel="noreferrer"><Download size={18} aria-hidden /> Windows downloads</a>
         </article>
         <article className="card">
           <h3>macOS (shop PC)</h3>
           <p>Apple Silicon and Intel · DMG installer · CUPS printers.</p>
-          <a className="btn" href="https://github.com/mani1028/printhub/releases" target="_blank" rel="noreferrer">macOS downloads</a>
+          <a className="btn" href="https://github.com/mani1028/printhub/releases" target="_blank" rel="noreferrer"><Download size={18} aria-hidden /> macOS downloads</a>
         </article>
       </div>
       <article className="card mt">

@@ -3,9 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/printhub.svg" />
+    <link rel="stylesheet" href="/src/launch.css" />
+    <meta name="theme-color" content="#006FE6" />
     <title>PrintHub — Free Printing & Internet Shop App</title>
   </head>
   <body>
+    <div id="launch" role="status" aria-label="Starting PrintHub">
+      <div class="launch-mark">
+        <img src="/printhub.svg" width="112" height="112" alt="" />
+        <video muted playsinline preload="none" aria-hidden="true"></video>
+      </div>
+      <strong>PrintHub</strong>
+      <small>Scan. Upload. Print. Collect.</small>
+      <button type="button">Skip intro</button>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
