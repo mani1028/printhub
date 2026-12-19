@@ -411,13 +411,11 @@ input, select, textarea { font-family: inherit; accent-color: #0b6bff; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: #0b6bff;
+  width: 32px;
+  height: 32px;
 }
 .hero-nav .brand-mark,
-.footer-brand .brand-mark { width: 22px; height: 22px; filter: brightness(0) invert(1); }
+.footer-brand .brand-mark { width: 32px; height: 32px; }
 .hero-nav-links { justify-self: center; gap: 2px; }
 .hero-nav .nav-links > a {
   color: #1d3557;

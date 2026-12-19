@@ -58,7 +58,7 @@ function SiteNav({
     <>
       <header className={`nav hero-nav${merged ? " is-merged" : " is-solid"}`}>
         <Link to="/" className="brand" onClick={close}>
-          <span className="hero-nav-mark"><img className="brand-mark" src="/printhub.svg" alt="" width="28" height="28" /></span>
+          <span className="hero-nav-mark"><img className="brand-mark" src="/printhub.svg" alt="" width="32" height="32" /></span>
           PrintHub
         </Link>
         <nav className="nav-links hero-nav-links" aria-label="Main">{links}</nav>
@@ -142,7 +142,7 @@ export default function App() {
         <div className="footer-main">
           <div className="footer-intro">
             <Link to="/" className="footer-brand">
-              <span className="hero-nav-mark"><img className="brand-mark" src="/printhub.svg" alt="" width="28" height="28" /></span>
+              <span className="hero-nav-mark"><img className="brand-mark" src="/printhub.svg" alt="" width="32" height="32" /></span>
               PrintHub
             </Link>
             <p>Free local-first printing for Xerox, printing, and internet shops. Documents stay on your computer.</p>
