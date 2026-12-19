@@ -1189,20 +1189,39 @@ input, select, textarea { font-family: inherit; accent-color: #0b6bff; }
 
 .contact-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
   gap: 24px;
-  align-items: start;
+  align-items: stretch;
 }
-.contact-form h2 { margin: 0; }
-.contact-side { display: grid; gap: 16px; }
-.contact-side article {
-  padding: 20px;
+.contact-form { padding: 28px; }
+.contact-form h2 { margin: 0; color: #0a1f44; font-size: 1.35rem; }
+.contact-lead { margin: 0; color: #3d5270; font-weight: 500; }
+.contact-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.contact-optional {
+  color: #3d5270;
+  font-weight: 500;
+}
+.contact-side a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.contact-hint { color: #3d5270; font-weight: 500; font-size: 0.85rem; }
+.contact-side {
+  padding: 28px;
   background: #fff;
   border: 1px solid #d5e3f5;
   border-radius: 14px;
 }
-.contact-side h2 { margin: 0 0 8px; font-size: 1.15rem; }
-.contact-side p { margin: 0 0 10px; color: #3d5270; }
+.contact-side h2 { margin: 0 0 8px; color: #0a1f44; font-size: 1.15rem; }
+.contact-side h2 + p { margin-top: 0; }
+.contact-side p { margin: 0 0 12px; color: #3d5270; }
+.contact-side h2:nth-of-type(2) { margin-top: 20px; }
+.contact-side ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .contact-status { margin: 0; color: #0a1f44; }
 
 .legal h2 {
@@ -1223,7 +1242,7 @@ input, select, textarea { font-family: inherit; accent-color: #0b6bff; }
   .feature-row.is-flip img,
   .showcase.is-flip img,
   .feature-detail.is-flip img { order: 0; }
-  .feature-detail, .feature-detail.is-flip, .contact-layout { grid-template-columns: 1fr; }
+  .feature-detail, .feature-detail.is-flip, .contact-layout, .contact-pair { grid-template-columns: 1fr; }
   .page-hero { padding-top: 32px; }
   .page-hero img { max-height: 240px; }
   .cta-band { margin-left: 16px; margin-right: 16px; }
@@ -1247,5 +1266,6 @@ input, select, textarea { font-family: inherit; accent-color: #0b6bff; }
   .feature-detail:hover img { transform: none; }
   .page-rise { animation: none; }
   .flow-track span,
+  .flow-track.is-live span,
   .flow-list-page button { transition: none; }
 }

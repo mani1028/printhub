@@ -549,6 +549,30 @@ fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
+const ISSUE_PREFIX: &str = "https://github.com/mani1028/printhub/issues/new?";
+
+#[tauri::command]
+fn open_github_issue(url: String) -> Result<(), String> {
+    // ASVS V1.2: only the PrintHub new-issue URL may leave the app.
+    if !url.starts_with(ISSUE_PREFIX) || url.len() > 8000 || url.chars().any(|c| c.is_whitespace() || c == '<' || c == '>') {
+        return Err("Only a PrintHub GitHub issue can be opened.".into());
+    }
+    #[cfg(target_os = "macos")]
+    let status = std::process::Command::new("open").arg(&url).status();
+    // explorer and rundll32 can return a non-zero code after the browser opens; spawn is the check.
+    #[cfg(target_os = "windows")]
+    let status = std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", &url])
+        .status();
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let status = std::process::Command::new("xdg-open").arg(&url).status();
+    match status {
+        Ok(code) if code.success() || cfg!(target_os = "windows") => Ok(()),
+        Ok(_) => Err("The browser did not open the GitHub issue.".into()),
+        Err(e) => Err(format!("Could not open the browser: {e}")),
+    }
+}
+
 fn main() {
     tauri::Builder::default()
         .manage(SharedServer::default())
@@ -561,7 +585,8 @@ fn main() {
             get_local_ip,
             start_local_server,
             stop_local_server,
-            local_server_status
+            local_server_status,
+            open_github_issue
         ])
         .run(tauri::generate_context!())
         .expect("error while running PrintHub");

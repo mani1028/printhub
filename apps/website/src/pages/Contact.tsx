@@ -26,6 +26,7 @@ export function Contact() {
       document.getElementById(`contact-${first}`)?.focus();
       return;
     }
+    // ASVS V1.2 / V2.2: fields are trimmed and checked before the GitHub URL is built.
     const url = contactIssueUrl(draft);
     setIssueUrl(url);
     const opened = window.open(url, "_blank");
@@ -37,28 +38,31 @@ export function Contact() {
     <main>
       <header className="page-hero">
         <div className="page-hero-copy">
-          <h1>Send a message about the shop setup</h1>
-          <p>PrintHub has no mail inbox on this site. The form checks your note, then opens a GitHub issue with the same text.</p>
+          <h1>Ask about the shop setup</h1>
+          <p>Write about install, the shop account, or the printer already on the computer. The form opens a GitHub issue with your note.</p>
         </div>
         <img className="page-rise" src="/hero/computer.png?v=4" alt="PrintHub print queue on the shop computer" />
       </header>
 
       <section className="section contact-layout">
         <form className="card form contact-form" onSubmit={submit} noValidate>
-          <h2>Contact form</h2>
-          <label htmlFor="contact-name">
-            Your name
-            <input id="contact-name" name="name" autoComplete="name" maxLength={80} value={draft.name} onChange={(e) => set("name", e.target.value)} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "contact-name-error" : undefined} />
-            {errors.name && <span className="field-error" id="contact-name-error">{errors.name}</span>}
-          </label>
-          <label htmlFor="contact-shop">
-            Shop name
-            <input id="contact-shop" name="shop" autoComplete="organization" maxLength={80} value={draft.shop} onChange={(e) => set("shop", e.target.value)} aria-invalid={Boolean(errors.shop)} aria-describedby={errors.shop ? "contact-shop-error" : undefined} />
-            {errors.shop && <span className="field-error" id="contact-shop-error">{errors.shop}</span>}
-          </label>
+          <h2>Write a message</h2>
+          <p className="contact-lead">Name, email, topic, and message are required. Shop name is optional.</p>
+          <div className="contact-pair">
+            <label htmlFor="contact-name">
+              <span>Your name</span>
+              <input id="contact-name" name="name" autoComplete="name" maxLength={80} required value={draft.name} onChange={(e) => set("name", e.target.value)} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "contact-name-error" : undefined} />
+              {errors.name && <span className="field-error" id="contact-name-error">{errors.name}</span>}
+            </label>
+            <label htmlFor="contact-shop">
+              <span>Shop name <span className="contact-optional">optional</span></span>
+              <input id="contact-shop" name="shop" autoComplete="organization" maxLength={80} value={draft.shop} onChange={(e) => set("shop", e.target.value)} aria-invalid={Boolean(errors.shop)} aria-describedby={errors.shop ? "contact-shop-error" : undefined} />
+              {errors.shop && <span className="field-error" id="contact-shop-error">{errors.shop}</span>}
+            </label>
+          </div>
           <label htmlFor="contact-email">
             Email
-            <input id="contact-email" name="email" type="email" autoComplete="email" maxLength={120} value={draft.email} onChange={(e) => set("email", e.target.value)} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "contact-email-error" : undefined} />
+            <input id="contact-email" name="email" type="email" autoComplete="email" maxLength={120} required value={draft.email} onChange={(e) => set("email", e.target.value)} aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? "contact-email-error" : undefined} />
             {errors.email && <span className="field-error" id="contact-email-error">{errors.email}</span>}
           </label>
           <label htmlFor="contact-topic">
@@ -70,7 +74,8 @@ export function Contact() {
           </label>
           <label htmlFor="contact-message">
             Message
-            <textarea id="contact-message" name="message" rows={6} maxLength={1200} value={draft.message} onChange={(e) => set("message", e.target.value)} aria-invalid={Boolean(errors.message)} aria-describedby={errors.message ? "contact-message-error" : undefined} />
+            <textarea id="contact-message" name="message" rows={6} maxLength={1200} required value={draft.message} onChange={(e) => set("message", e.target.value)} aria-invalid={Boolean(errors.message)} aria-describedby={errors.message ? "contact-message-hint contact-message-error" : "contact-message-hint"} />
+            <span className="contact-hint" id="contact-message-hint">12 to 1200 characters.</span>
             {errors.message && <span className="field-error" id="contact-message-error">{errors.message}</span>}
           </label>
           <button type="submit" className="btn">Open a GitHub issue</button>
@@ -79,17 +84,15 @@ export function Contact() {
         </form>
 
         <aside className="contact-side">
-          <article>
-            <h2>Before you install</h2>
-            <p>Windows 10 or 11, or macOS on Apple Silicon or Intel. The printer must already be installed on that computer.</p>
-            <p>Customer upload uses the shop Wi-Fi. The phone and the shop computer need to be on that same network.</p>
-          </article>
-          <article>
-            <h2>Other ways in</h2>
-            <p><Link to="/download" className="text-link">Open downloads</Link></p>
-            <p><Link to="/register" className="text-link">Create free account</Link></p>
-            <p><a className="text-link" href="https://github.com/mani1028/printhub" target="_blank" rel="noreferrer">Open the PrintHub repository</a></p>
-          </article>
+          <h2>Before you install</h2>
+          <p>Windows 10 or 11, or macOS on Apple Silicon or Intel. The printer must already be installed on that computer.</p>
+          <p>Customer upload uses the shop Wi-Fi. The phone and the shop computer need to be on that same network.</p>
+          <h2>Other ways in</h2>
+          <ul>
+            <li><Link to="/download" className="text-link">Open downloads</Link></li>
+            <li><Link to="/register" className="text-link">Create free account</Link></li>
+            <li><a className="text-link" href="https://github.com/mani1028/printhub" target="_blank" rel="noreferrer">Open the PrintHub repository</a></li>
+          </ul>
         </aside>
       </section>
     </main>

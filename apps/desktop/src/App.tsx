@@ -1,4 +1,4 @@
-import { House, ListOrdered, Files, ArrowLeftRight, Scissors, Droplets, Printer, Settings as SettingsIcon, Store, QrCode, Upload, CircleCheck, Plus, Minus, ArrowRight, RotateCw, type LucideIcon } from "lucide-react";
+import { House, ListOrdered, Files, ArrowLeftRight, Scissors, Droplets, Printer, Settings as SettingsIcon, Store, QrCode, Upload, CircleCheck, Plus, Minus, ArrowRight, RotateCw, MessageSquarePlus, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import QRCode from "qrcode";
 import {
@@ -18,12 +18,13 @@ const INK_MODES: { id: InkMode; label: string; hint: string }[] = [
 import { apiConfigured, storedProfile, register as apiRegister, login as apiLogin, signOutLocal, deleteAccount, listDevices, createPairingCode, revokeDevice, registerThisDevice, type DeviceInfo } from "./lib/api";
 import { inTauri, listPrinters, startServer, stopServer, serverStatus, saveDocument, printFile, type PrinterInfo, type ServerStatus } from "./lib/tauri";
 import { Modal } from "./components/Modal";
+import { Suggestions } from "./pages/Suggestions";
 
 const LS = { settings: "pb.settings", docs: "pb.docs", jobs: "pb.jobs", auth: "pb.auth", email: "pb.email" };
 const load = <T,>(k: string, fb: T): T => { try { const v = localStorage.getItem(k); return v ? { ...fb, ...JSON.parse(v) } : fb; } catch { return fb; } };
 const loadArr = <T,>(k: string): T[] => { try { return JSON.parse(localStorage.getItem(k) ?? "[]"); } catch { return []; } };
 
-type Page = "home" | "queue" | "files" | "transfer" | "pdf" | "ink" | "devices" | "settings" | "shop";
+type Page = "home" | "queue" | "files" | "transfer" | "pdf" | "ink" | "devices" | "settings" | "shop" | "suggestions";
 const MAIN_NAV: { id: Page; label: string; icon: LucideIcon }[] = [
   { id: "home", label: "Home", icon: House },
   { id: "queue", label: "Print queue", icon: ListOrdered },
@@ -143,6 +144,7 @@ export default function App() {
           </button>
         ))}
         <div className="sidebar-foot">
+          <button type="button" className={"navbtn" + (page === "suggestions" ? " on" : "")} onClick={() => setPage("suggestions")} aria-label="Suggestions" title="Suggestions"><MessageSquarePlus size={20} aria-hidden /><span>Suggestions</span></button>
           <button type="button" className={"navbtn" + (page === "settings" ? " on" : "")} onClick={() => setPage("settings")} aria-label="Settings" title="Settings"><SettingsIcon size={20} aria-hidden /><span>Settings</span></button>
           <button type="button" className="user-chip" onClick={() => setPage("settings")}>
             <strong>{userLabel}</strong>
@@ -162,6 +164,7 @@ export default function App() {
         {page === "ink" && <InkPage c={ctx} />}
         {page === "devices" && <DevicesPage {...ctx} />}
         {page === "shop" && settings.shopMode && <ShopPage c={ctx} />}
+        {page === "suggestions" && <Suggestions shopName={settings.shopName} ownerName={settings.ownerName} email={email} />}
         {page === "settings" && <SettingsPage {...ctx} onSignOut={() => { signOutLocal(); localStorage.removeItem(LS.auth); setAuthed(false); }} />}
       </main>
     </div>

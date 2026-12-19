@@ -298,3 +298,13 @@ html.dark .queue-table th { background: var(--primary-soft); }
 html.dark .navbtn.on svg { color: #c4b5fd; }
 html.dark .btn.primary { color: white; }
 .sidebar .brand-row { padding-inline: 4px; }
+
+.suggest-form { max-width: 40rem; }
+.suggest-lead, .suggest-status { margin: 0 0 14px; }
+.suggest-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.suggest-form textarea { min-height: 140px; resize: vertical; }
+.suggest-form .field-error { display: block; margin-top: 6px; color: var(--red); font-size: 13px; font-weight: 600; }
+.suggest-form :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--red); }
+.suggest-form a { color: var(--primary); font-weight: 600; }
+html.dark .suggest-form a { color: #c4b5fd; }
+@media (max-width: 640px) { .suggest-pair { grid-template-columns: 1fr; } }

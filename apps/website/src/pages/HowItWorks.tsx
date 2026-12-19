@@ -20,6 +20,7 @@ export function HowItWorks() {
   const playRef = useRef<HTMLDivElement>(null);
   const step = FLOW[active];
   const running = playing && inView && !hidden;
+  const runKey = running ? active : -1;
 
   useEffect(() => {
     const el = playRef.current;
@@ -39,7 +40,7 @@ export function HowItWorks() {
   }, []);
 
   useEffect(() => {
-    if (!running) {
+    if (runKey < 0) {
       setFill(1);
       return;
     }
@@ -54,7 +55,7 @@ export function HowItWorks() {
     setFill(0);
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [running, active]);
+  }, [runKey]);
 
   const choose = (index: number) => {
     setPlaying(false);
