@@ -289,7 +289,8 @@ function HomePage({ c }: { c: Ctx }) {
   const [zoom, setZoom] = useState(100);
   const input = useRef<HTMLInputElement>(null);
   const doc = c.docs.find((d) => d.id === sel) ?? c.docs[0];
-  const isPdf = doc && (doc.mime === "application/pdf" || /\.pdf$/i.test(doc.name));
+  const isPdf = Boolean(doc && (doc.mime === "application/pdf" || /\.pdf$/i.test(doc.name)));
+  const docUrl = doc?.dataUrl;
 
   useEffect(() => { if (c.docs[0] && !sel) setSel(c.docs[0].id); }, [c.docs, sel]);
   useEffect(() => {
@@ -301,12 +302,12 @@ function HomePage({ c }: { c: Ctx }) {
   }, [printers, printer]);
 
   useEffect(() => {
-    if (previewMode !== "ink" || !doc || !isPdf || !inkOn) { setInkUrl(""); return; }
+    if (previewMode !== "ink" || !docUrl || !isPdf || !inkOn) { setInkUrl(""); return; }
     let dead = false;
     import("./lib/inkSaver").then(({ previewInkSaver }) =>
-      previewInkSaver(doc.dataUrl, "smart", 50, false).then((p) => { if (!dead) setInkUrl(p.optimizedUrl); }));
+      previewInkSaver(docUrl, "smart", 50, false).then((p) => { if (!dead) setInkUrl(p.optimizedUrl); }));
     return () => { dead = true; };
-  }, [previewMode, inkOn, doc?.id, isPdf, doc?.dataUrl]);
+  }, [previewMode, inkOn, isPdf, docUrl]);
 
   const total = doc && c.settings.pricingEnabled ? quote(c.settings, doc.pages, doc.options) : null;
   const queueRows = c.jobs.slice(0, 6);
@@ -860,13 +861,28 @@ function Pricing(c: Ctx & { embedded?: boolean }) {
 
 function Printers(c: Ctx & { embedded?: boolean }) {
   const [list, setList] = useState<PrinterInfo[]>([]); const [busy, setBusy] = useState(false);
+  const notice = useRef({ flash: c.flash, fail: c.fail });
+  notice.current = { flash: c.flash, fail: c.fail };
   async function detect() {
     setBusy(true);
-    try { const p = await listPrinters(); setList(p); c.flash(p.length ? `${p.length} printer(s) detected.` : "No printers found. Check the printer is on and connected."); }
-    catch (e) { c.fail(e); setList([{ name: "Sample LaserJet (browser review only)", status: "simulated", is_default: true }, { name: "Sample Colour InkTank (browser review only)", status: "simulated", is_default: false }]); }
+    try { const p = await listPrinters(); setList(p); notice.current.flash(p.length ? `${p.length} printer(s) detected.` : "No printers found. Check the printer is on and connected."); }
+    catch (e) { notice.current.fail(e); setList([{ name: "Sample LaserJet (browser review only)", status: "simulated", is_default: true }, { name: "Sample Colour InkTank (browser review only)", status: "simulated", is_default: false }]); }
     finally { setBusy(false); }
   }
-  useEffect(() => { detect(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => {
+    let dead = false;
+    setBusy(true);
+    listPrinters().then((p) => {
+      if (dead) return;
+      setList(p);
+      notice.current.flash(p.length ? `${p.length} printer(s) detected.` : "No printers found. Check the printer is on and connected.");
+    }).catch((e) => {
+      if (dead) return;
+      notice.current.fail(e);
+      setList([{ name: "Sample LaserJet (browser review only)", status: "simulated", is_default: true }, { name: "Sample Colour InkTank (browser review only)", status: "simulated", is_default: false }]);
+    }).finally(() => { if (!dead) setBusy(false); });
+    return () => { dead = true; };
+  }, []);
   return (<>
     {!c.embedded && <Head title="Printers" sub="Detected from this computer (Windows spooler / macOS CUPS). Existing printers only — no new hardware." />}
     <div className={c.embedded ? "card" : "card"}>
@@ -932,8 +948,13 @@ function MyDevices({ c, embedded }: { c: Ctx; embedded?: boolean }) {
   const [pair, setPair] = useState<{ code: string; qr_payload: string } | null>(null);
   const [qr, setQr] = useState("");
   const signedIn = apiConfigured && Boolean(storedProfile());
-  const load = () => { if (signedIn) listDevices().then(setDevs).catch((e) => c.fail(e)); };
-  useEffect(load, []);
+  const fail = useRef(c.fail);
+  fail.current = c.fail;
+  const load = () => { if (signedIn) listDevices().then(setDevs).catch((e) => fail.current(e)); };
+  useEffect(() => {
+    if (!signedIn) return;
+    listDevices().then(setDevs).catch((e) => fail.current(e));
+  }, [signedIn]);
   useEffect(() => { if (pair) QRCode.toDataURL(pair.qr_payload, { width: 200, margin: 1 }).then(setQr).catch(() => {}); }, [pair]);
   const wrap = (children: ReactNode) => embedded ? <>{children}</> : <div className="card">{children}</div>;
   return wrap(<>

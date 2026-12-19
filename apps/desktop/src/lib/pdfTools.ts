@@ -30,14 +30,14 @@ export async function deletePages(dataUrl: string, range: string): Promise<Uint8
   const doc = await PDFDocument.load(dataUrlToBytes(dataUrl));
   const drop = new Set(parseRange(range, doc.getPageCount()));
   if (drop.size >= doc.getPageCount()) throw new Error("Cannot delete every page.");
-  [...drop].sort((a, b) => b - a).forEach((p) => doc.removePage(p - 1));
+  for (const p of [...drop].sort((a, b) => b - a)) doc.removePage(p - 1);
   return doc.save();
 }
 export async function extractPages(dataUrl: string, range: string): Promise<Uint8Array> {
   const src = await PDFDocument.load(dataUrlToBytes(dataUrl));
   const out = await PDFDocument.create();
   const pages = await out.copyPages(src, parseRange(range, src.getPageCount()).map((p) => p - 1));
-  pages.forEach((p) => out.addPage(p));
+  for (const p of pages) out.addPage(p);
   return out.save();
 }
 export async function mergePdfs(dataUrls: string[]): Promise<Uint8Array> {
@@ -45,7 +45,7 @@ export async function mergePdfs(dataUrls: string[]): Promise<Uint8Array> {
   const out = await PDFDocument.create();
   for (const u of dataUrls) {
     const src = await PDFDocument.load(dataUrlToBytes(u));
-    (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
+    for (const p of await out.copyPages(src, src.getPageIndices())) out.addPage(p);
   }
   return out.save();
 }

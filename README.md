@@ -16,7 +16,7 @@ Editor (default Standard = original unchanged; see `docs/INK_SAVER.md`).
 
 | Path | Stack | What |
 |---|---|---|
-| `apps/website` | React + TypeScript + Vite | Complete website: Home, Login/Register, Dashboard (My Devices, pairing, linked accounts), Downloads |
+| `apps/website` | React + TypeScript + Vite | Website pages: Home, Features, How it works, Download, Contact, Login/Register, Dashboard, Privacy, Terms |
 | `apps/desktop` | Tauri 2 + Rust + React UI | Desktop app: documents, editor, optional ink saver, queue, services, pricing OFF, printers, local QR server, My Devices |
 | `apps/api` | Python + FastAPI + PostgreSQL | Accounts + linked devices only (VPS; pgAdmin admin-only). No documents |
 | `docs` | — | `ARCHITECTURE.md`, `INK_SAVER.md` |

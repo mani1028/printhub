@@ -46,7 +46,7 @@ try {
       } else {
         await page.setViewportSize({width:375,height:800})
         await click('Menu')
-        await click('Downloads')
+        await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: 'Download', exact: true }).click()
         await page.getByText('Windows downloads').waitFor()
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       }
