@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:test": "sh -c 'set -a && . ./env.test-server && set +a && vite'",
     "build": "tsc --noEmit && vite build",
+    "build:test": "sh -c 'set -a && . ./env.test-server && set +a && npm run build'",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,37 +1,56 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "../Link";
-import { CONTACT_TOPICS, contactIssueUrl, validateContact, type ContactDraft, type ContactErrors } from "../contactForm";
+import { CONTACT_TOPICS, validateContact, type ContactDraft, type ContactErrors } from "../contactForm";
+import { apiConfigured, submitFeedback } from "../lib/api";
 
 const EMPTY: ContactDraft = { name: "", shop: "", email: "", topic: "Install", message: "" };
 
 export function Contact() {
   const [draft, setDraft] = useState<ContactDraft>(EMPTY);
   const [errors, setErrors] = useState<ContactErrors>({});
-  const [issueUrl, setIssueUrl] = useState("");
   const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   const set = (key: keyof ContactDraft, value: string) => {
     setDraft((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: undefined }));
+    setError("");
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const next = validateContact(draft);
     setErrors(next);
     const first = (Object.keys(next) as (keyof ContactDraft)[]).find((key) => next[key]);
     if (first) {
       setStatus("");
-      setIssueUrl("");
-      document.getElementById(`contact-${first}`)?.focus();
+      document.getElementById("contact-" + first)?.focus();
       return;
     }
-    // ASVS V1.2 / V2.2: fields are trimmed and checked before the GitHub URL is built.
-    const url = contactIssueUrl(draft);
-    setIssueUrl(url);
-    const opened = window.open(url, "_blank");
-    if (opened) opened.opener = null;
-    setStatus("Finish sending on GitHub. This site has no mail inbox, so the form opens a new issue with your message.");
+    if (!apiConfigured) {
+      setError("Contact service is not configured on this build. Please try again later.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setStatus("");
+    try {
+      const res = await submitFeedback({
+        kind: "contact",
+        topic: draft.topic,
+        name: draft.name.trim(),
+        email: draft.email.trim(),
+        shop_name: draft.shop.trim(),
+        message: draft.message.trim(),
+      });
+      setStatus(res.message || "Thank you — your message was sent privately.");
+      setDraft(EMPTY);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not send your message. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -39,13 +58,13 @@ export function Contact() {
       <header className="page-hero">
         <div className="page-hero-copy">
           <h1>Ask about the shop setup</h1>
-          <p>Write about install, the shop account, or the printer already on the computer. The form opens a GitHub issue with your note.</p>
+          <p>Write about install, the shop account, or the printer already on the computer. Messages are sent privately and never posted publicly.</p>
         </div>
         <img className="page-rise" src="/hero/computer.png?v=4" alt="PrintHub print queue on the shop computer" />
       </header>
 
       <section className="section contact-layout">
-        <form className="card form contact-form" onSubmit={submit} noValidate>
+        <form className="card form contact-form" onSubmit={(e) => { void submit(e); }} noValidate>
           <h2>Write a message</h2>
           <p className="contact-lead">Name, email, topic, and message are required. Shop name is optional.</p>
           <div className="contact-pair">
@@ -78,20 +97,19 @@ export function Contact() {
             <span className="contact-hint" id="contact-message-hint">12 to 1200 characters.</span>
             {errors.message && <span className="field-error" id="contact-message-error">{errors.message}</span>}
           </label>
-          <button type="submit" className="btn">Open a GitHub issue</button>
+          <button type="submit" className="btn" disabled={busy}>{busy ? "Sending…" : "Send message"}</button>
+          {error && <p className="error" role="alert">{error}</p>}
           {status && <p className="contact-status" role="status">{status}</p>}
-          {issueUrl && <p><a className="text-link" href={issueUrl} target="_blank" rel="noreferrer">Open the prepared GitHub issue</a></p>}
         </form>
 
         <aside className="contact-side">
           <h2>Before you install</h2>
           <p>Windows 10 or 11, or macOS on Apple Silicon or Intel. The printer must already be installed on that computer.</p>
-          <p>Customer upload uses the shop Wi-Fi. The phone and the shop computer need to be on that same network.</p>
+          <p>Customers scan your permanent counter QR from any phone on mobile data or Wi-Fi. Files are encrypted end-to-end straight to your shop PC and never stored in the cloud.</p>
           <h2>Other ways in</h2>
           <ul>
             <li><Link to="/download" className="text-link">Open downloads</Link></li>
-            <li><Link to="/register" className="text-link">Create free account</Link></li>
-            <li><a className="text-link" href="https://github.com/mani1028/printhub" target="_blank" rel="noreferrer">Open the PrintHub repository</a></li>
+                        <li><a className="text-link" href="https://github.com/mani1028/printhub" target="_blank" rel="noreferrer">Open the PrintHub repository</a></li>
           </ul>
         </aside>
       </section>

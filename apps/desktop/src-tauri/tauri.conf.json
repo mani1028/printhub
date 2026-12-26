@@ -11,7 +11,7 @@
   },
   "app": {
     "windows": [
-      { "label": "main", "title": "PrintHub — Free Printing & Internet Shop", "width": 1280, "height": 820, "minWidth": 360, "minHeight": 560 }
+      { "label": "main", "title": "PrintHub — Smart Print Desk", "width": 1280, "height": 820, "minWidth": 360, "minHeight": 560 }
     ],
     "security": { "csp": null }
   },

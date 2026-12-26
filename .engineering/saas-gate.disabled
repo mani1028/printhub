@@ -1,0 +1,6 @@
+PrintHub opts out of automatic SaaS quality gates on agent stop and per-turn project_guard runs (token cost).
+
+Run manually when you care: python3 ~/.saas-engineering/project_guard.py run --project . --stage change
+Release: --stage release. Or npm run build in the app you touched.
+
+Since: 2026-12-23

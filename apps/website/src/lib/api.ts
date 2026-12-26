@@ -48,8 +48,24 @@ const post = (path: string, body: unknown, auth = false) =>
 
 export const register = async (email: string, password: string, shopName = "") =>
   saveTokens(await post("/auth/register", { email, password, shop_name: shopName }));
-export const login = async (email: string, password: string) =>
-  saveTokens(await post("/auth/login", { email, password }));
+export const login = async (email: string, password: string) => {
+  const d = await post("/auth/login", { email, password });
+  if (d.role === "admin")
+    throw new Error("This is the PrintHub admin account. Open the Admin dashboard at " + BASE + "/admin to continue.");
+  return saveTokens(d);
+};
+export const forgotPassword = (email: string) =>
+  post("/auth/forgot-password", { email }) as Promise<{ ok: boolean; message: string; dev_reset_token?: string }>;
+export const resetPassword = (token: string, newPassword: string) =>
+  post("/auth/reset-password", { token, new_password: newPassword }) as Promise<{ ok: boolean; message: string }>;
+export const submitFeedback = (body: {
+  kind: "contact" | "suggestion";
+  topic: string;
+  message: string;
+  name?: string;
+  email?: string;
+  shop_name?: string;
+}) => post("/feedback", body) as Promise<{ ok: boolean; id: string; message: string }>;
 /** Google: desktop must first obtain a Google ID token (OAuth client ID
  * configured in Google Cloud Console + GOOGLE_CLIENT_ID on the API).
  * The token is verified server-side; linking a 2nd Google account uses
@@ -73,3 +89,58 @@ export const pairThisDevice = async (code: string, name: string, platform: strin
   return saveTokens(d);
 };
 export const revokeDevice = (id: string) => call(`/devices/${id}`, { method: "DELETE" }, true);
+
+export type AdSlotConfig = { enabled: boolean; format: string; unit_id: string };
+export type AppRemoteConfig = {
+  ads_enabled: boolean;
+  ads_mode?: "auto" | "forced_on" | "forced_off";
+  min_shops?: number;
+  active_shops?: number;
+  min_shops_gate: number;
+  provider: string;
+  transparency_note: string;
+  slots: {
+    customer_waiting_video: AdSlotConfig;
+    customer_waiting_rect: AdSlotConfig;
+    customer_qr_footer: AdSlotConfig;
+    desktop_sidebar_card: AdSlotConfig;
+    website_pages: AdSlotConfig;
+  };
+  b2b_sponsors: { name: string; url: string; tagline?: string }[];
+};
+
+export const DEFAULT_APP_CONFIG: AppRemoteConfig = {
+  ads_enabled: false,
+  ads_mode: "auto",
+  min_shops: 5,
+  active_shops: 0,
+  min_shops_gate: 5,
+  provider: "adsense",
+  transparency_note:
+    "Print Hub is 100% free — no monthly rent, no per-print fees. A small ad helps cover server and update costs.",
+  slots: {
+    customer_waiting_video: { enabled: false, format: "muted-video-15s", unit_id: "" },
+    customer_waiting_rect: { enabled: false, format: "300x250", unit_id: "" },
+    customer_qr_footer: { enabled: false, format: "320x50", unit_id: "" },
+    desktop_sidebar_card: { enabled: false, format: "compact-static", unit_id: "" },
+    website_pages: { enabled: false, format: "responsive", unit_id: "" },
+  },
+  b2b_sponsors: [],
+};
+
+export async function fetchAppConfig(): Promise<AppRemoteConfig> {
+  if (!BASE) return DEFAULT_APP_CONFIG;
+  try {
+    const r = await fetch(BASE + "/config/app", { method: "GET" });
+    if (!r.ok) return DEFAULT_APP_CONFIG;
+    const d = (await r.json()) as Partial<AppRemoteConfig>;
+    return {
+      ...DEFAULT_APP_CONFIG,
+      ...d,
+      slots: { ...DEFAULT_APP_CONFIG.slots, ...(d.slots ?? {}) },
+      b2b_sponsors: Array.isArray(d.b2b_sponsors) ? d.b2b_sponsors : [],
+    };
+  } catch {
+    return DEFAULT_APP_CONFIG;
+  }
+}

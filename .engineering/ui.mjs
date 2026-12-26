@@ -16,36 +16,43 @@ try {
       await page.locator('img[src="/printhub.svg"]').first().waitFor()
       await page.evaluate(()=>document.fonts.ready)
       assert(await page.evaluate(()=>[...document.fonts].some(f=>f.family.includes("Outfit Variable") && f.status==="loaded") && document.querySelector('img').naturalWidth>0))
-      assert.equal(await page.locator('.btn').first().evaluate(el=>getComputedStyle(el).getPropertyValue('--primary').trim()), '#7c3aed')
+      assert.equal(await page.locator('.btn').first().evaluate(el=>getComputedStyle(el).getPropertyValue('--primary').trim()), app==='desktop' ? '#006fe6' : '#7c3aed')
       if(process.argv.includes('accessibility')){
+        if (app === 'desktop') {
+          await page.getByRole('button', { name: /Skip intro/i }).click({ timeout: 3000 }).catch(() => {})
+          await page.locator('#launch').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {})
+        }
         const {violations} = await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()
         for(const v of violations)console.error(app,v.id,v.nodes.map(n=>n.target))
         if(violations.length)process.exitCode=1
       }
       const click = name=>page.getByRole('button',{name,exact:true}).click()
       if(app==='desktop'){
-        await click('Continue in local test mode')
+        await click('Continue offline')
         await page.getByPlaceholder(/Warangal/).fill('Sample shop')
         await page.getByRole('checkbox').check()
         await click('Continue')
-        for(const label of ['Print queue','Files','Transfer','PDF tools','Ink saver','Devices','Shop mode','Settings','Home']){
+        for(const label of ['Print requests','Transfer','PDF tools','Devices','Files','Ink saver','Billing','Reports','Shop mode','Suggestions']){
           await page.locator('.navbtn',{hasText:label}).click()
           await page.locator('.navbtn.on',{hasText:label}).waitFor()
           assert(await page.locator('main').innerText())
         }
+        await page.getByRole('button',{name:'Settings and workspace'}).click()
+        await page.getByRole('heading',{name:'Settings'}).waitFor()
+        assert(await page.locator('main').innerText())
         if (process.argv.includes('workflow')) {
           await page.setViewportSize({width:820,height:820})
-          await click('Settings')
+          await click('Open menu')
+          await page.getByRole('button',{name:'Settings and workspace'}).click()
           await page.getByRole('checkbox',{name:'Dark mode'}).press('Space')
           await page.locator('html.dark').waitFor()
-          await click('Home')
-          await click('Receive files')
-          await page.getByRole('dialog').waitFor()
-          await click('Close')
+          await click('Open menu')
+          await page.locator('.navbtn',{hasText:'Print requests'}).click()
+          await page.getByRole('heading',{name:'Print requests'}).waitFor()
         }
       } else {
         await page.setViewportSize({width:375,height:800})
-        await click('Menu')
+        await click('Open menu')
         await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: 'Download', exact: true }).click()
         await page.getByText('Windows downloads').waitFor()
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))

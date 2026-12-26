@@ -40,6 +40,16 @@ echo 'VITE_API_URL=http://YOUR_LAN_IP:8000' > .env
 VITE_API_URL=http://YOUR_LAN_IP:8000 npm run tauri:dev
 ```
 
+Website + desktop against the **PrintHub test VPS** (committed `env.test-server`):
+
+```bash
+# Desktop (API + marketing site links)
+cd apps/desktop && npm run tauri:dev:test
+
+# Website dev UI → same API
+cd apps/website && npm run dev:test
+```
+
 ## PrintHub test VPS (95.217.40.106)
 
 Port **8000** on this host is already used (HTTPPhone). PrintHub uses:
@@ -54,7 +64,7 @@ Port **8000** on this host is already used (HTTPPhone). PrintHub uses:
 
 | Email | Password | Shop name |
 |-------|----------|-----------|
-| `demo@printhub.shop` | `PrintHub2025` | Demo Xerox Shop |
+| *(register your own account)* | *(8+ chars, letter + number)* | *(your shop name)* |
 
 Test-only credentials on the public test VPS — change or delete before production.
 

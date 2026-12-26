@@ -1,0 +1,17 @@
+---
+description: PrintHub — no automatic SaaS rulebook/gate load; saves tokens
+alwaysApply: true
+---
+
+# PrintHub engineering (lite)
+
+This repo has `.engineering/saas-gate.disabled`. The Cursor **stop** SaaS hook skips it.
+
+**Agents must not:**
+- Read `~/.saas-engineering/SaaS_Engineering_Rulebook.md` or `Quality_Workflow.md` on every task
+- Run `project_guard.py` unless the user explicitly asks (e.g. "run quality gates", "project guard", release verification)
+- Weaken or fake gate results
+
+**Default validation:** build/lint the app you changed (`npm --prefix apps/desktop|website run build` / existing scripts). Mention gate gaps only if the user cares about release.
+
+**User-owned daily gates** belong on other projects or a scheduled job outside agent sessions—not re-enabled here without the user removing `saas-gate.disabled`.

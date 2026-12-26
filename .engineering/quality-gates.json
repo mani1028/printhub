@@ -89,7 +89,9 @@
         "gitleaks",
         "dir",
         "--redact",
-        "apps"
+        "apps",
+        "--config",
+        ".gitleaks.toml"
       ],
       "cwd": ".",
       "timeout_seconds": 600,

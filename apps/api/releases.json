@@ -1,0 +1,24 @@
+{
+  "version": "0.1.0",
+  "released_at": "2026-12-26",
+  "title": "PrintHub v0.1.0 \u2014 New Counter & PDF Tools",
+  "notes": [
+    "Clean scan enhancer: turns dark, shadowed phone photos of documents into crisp white-page A4 prints and saves toner.",
+    "Merge & N-up student mode: combine several PDFs or photos into one job and print 2 or 4 pages per A4 sheet.",
+    "ID Card 2-in-1 and Passport Photo Sheet Maker for exact-size copies on A4 or 4\u00d76\" photo sheets.",
+    "Token Queue Display, printable counter standees, and the Auto-Delete Privacy Timer.",
+    "Regulars / Khata ledger, End-of-Day Shift Closing summary, and 1-Click Local Backup & Restore.",
+    "Release update alerts: PrintHub now tells you inside the app when a new version is ready."
+  ],
+  "downloads": {
+    "macos": {
+      "url": "/downloads/PrintHub-0.1.0-macos.dmg",
+      "filename": "PrintHub-0.1.0-macos.dmg",
+      "size_bytes": 6062229,
+      "sha256": "751c9fa13aa6870ddbe25897336d0f276a19671671b6c45c5c8ab4bd0c283b85"
+    },
+    "windows": null
+  },
+  "download_page_url": "/download",
+  "mandatory": false
+}

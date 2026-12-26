@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>{{SHOP}} — Mobile Counter</title>
+<style>
+:root{--p:#0b6bff;--p-dark:#0856cc;--p-soft:#eaf2ff;--ink:#152033;--muted:#5b6b80;--line:#e6ebf2;--bg:#f5f7fb;--ok:#0f7a45;--ok-soft:#e9f8f0;--ok-line:#bfe8d3;--warn:#a85a05;--warn-soft:#fff6e5;--bad:#b42318;--bad-soft:#fef0ee}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;min-height:100dvh;font-family:Inter,Outfit,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input,select{font-family:inherit}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+.top-in,.wrap{max-width:720px;margin:0 auto;padding-inline:16px}
+.top-in{padding-block:12px 12px}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:38px;height:38px;border-radius:11px;background:var(--p);color:#fff;display:grid;place-items:center;flex:none;box-shadow:0 4px 10px rgba(11,107,255,.25)}
+.logo svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.brand-t{min-width:0}
+.brand-t b{display:block;font-size:16px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.brand-t span{display:block;font-size:12px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge-live{font-size:11.5px;font-weight:700;color:var(--ok);background:var(--ok-soft);border:1px solid var(--ok-line);padding:5px 10px;border-radius:999px;white-space:nowrap;flex:none}
+.badge-live.off{color:var(--warn);background:var(--warn-soft);border-color:#f6dca8}
+.worker-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding:7px 8px 7px 11px;border-radius:12px;background:#f8fafd;border:1px solid var(--line);font-size:13px;color:var(--muted)}
+.worker-l{display:flex;align-items:center;gap:8px;min-width:0}
+.worker-l svg.i{color:var(--p);width:17px;height:17px}
+.worker-l span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.worker-l strong{color:var(--ink);font-weight:700}
+.worker-pill{border:1px solid var(--line);background:#fff;color:var(--p-dark);font-weight:700;font-size:12.5px;padding:6px 12px;border-radius:999px;cursor:pointer;min-height:32px;flex:none}
+.lock-badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--muted);background:#fff;border:1px solid var(--line);padding:5px 10px;border-radius:999px;flex:none}
+.lock-badge svg.i{width:13px;height:13px}
+.filters{display:flex;gap:8px;margin:14px 0;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.f-btn{border:1px solid var(--line);background:#fff;color:var(--muted);font-weight:700;font-size:13px;padding:8px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;min-height:38px;flex:none}
+.f-btn.on{background:var(--p);border-color:var(--p);color:#fff;box-shadow:0 4px 10px rgba(11,107,255,.22)}
+.wrap{padding-block:2px 40px}
+.empty{background:#fff;border:1px solid var(--line);border-radius:16px;padding:32px 18px;text-align:center;color:var(--muted);font-size:14px;line-height:1.5}
+.empty.bad{color:var(--bad);background:var(--bad-soft);border-color:#f7c9c3}
+.job{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.j-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.j-l{min-width:0;flex:1}
+.j-id{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.j-token{font-size:15px;font-weight:800;color:var(--p);letter-spacing:.01em}
+.pill{display:inline-flex;align-items:center;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:#f0f3f8;color:var(--muted);line-height:1.4}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.blue{background:var(--p-soft);color:var(--p-dark)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.j-amt{font-size:18px;font-weight:800;white-space:nowrap;letter-spacing:-.01em}
+.j-name{font-size:15.5px;font-weight:700;margin:8px 0 0;overflow-wrap:anywhere}
+.j-meta{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.45;overflow-wrap:anywhere}
+.j-svc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.paid-strip{display:flex;align-items:center;gap:8px;margin-top:14px;padding:11px 13px;border-radius:12px;background:var(--ok-soft);border:1px solid var(--ok-line);color:var(--ok);font-weight:700;font-size:14px}
+.paid-strip svg.i{width:19px;height:19px}
+.paid-strip.muted{background:#f3f5f9;border-color:var(--line);color:var(--muted)}
+.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:700;font-size:14px;cursor:pointer;transition:background .12s,transform .05s;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.btn:hover{background:#f6f9fe}
+.btn.primary{background:var(--p);border-color:var(--p);color:#fff}
+.btn.primary:hover{background:var(--p-dark)}
+.btn.done{background:#fff;border-color:var(--ok-line);color:var(--ok)}
+.btn.done:hover{background:var(--ok-soft)}
+.btn.wide{grid-column:1/-1}
+.btn[disabled]{opacity:.55;cursor:not-allowed;pointer-events:none}
+.btn.busy{opacity:.7;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:#152033;color:#fff;padding:11px 16px;border-radius:12px;font-size:13.5px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;max-width:calc(100vw - 32px);text-align:center;z-index:40}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.warn{background:var(--bad)}
+.modal-bg{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:30}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:360px;box-shadow:0 20px 45px rgba(15,23,42,.2)}
+.modal h3{margin:0 0 6px;font-size:17px}
+.modal p{margin:0 0 14px;font-size:13px;color:var(--muted);line-height:1.45}
+.modal select,.modal input{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--line);font-size:16px;margin-bottom:10px;background:#fff;color:var(--ink)}
+.modal-err{color:var(--bad);font-size:12.5px;min-height:16px;margin-bottom:8px}
+.modal-acts{display:flex;gap:8px;justify-content:flex-end}
+.modal-acts .btn{min-height:42px}
+@media (min-width:640px){
+  .top-in,.wrap{padding-inline:24px}
+  .job{padding:18px 20px}
+  .actions.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="top-row">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 8V4h10v4"></path><rect x="3" y="8" width="18" height="8" rx="2"></rect><path d="M7 13h10v7H7z"></path></svg></span>
+        <div class="brand-t"><b>PrintHub</b><span id="shopSub">Mobile Counter · {{SHOP}}</span></div>
+      </div>
+      <span class="badge-live" id="liveBadge">● Live sync</span>
+    </div>
+    <div class="worker-bar" id="workerBar" style="display:none">
+      <div class="worker-l">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span id="workerLabel">Signed in as <strong>Shop</strong></span>
+      </div>
+      <button type="button" class="worker-pill" id="switchWorkerBtn" style="display:none">Switch</button>
+      <span class="lock-badge" id="lockBadge" style="display:none"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Personal link</span>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="filters" role="tablist" aria-label="Filter jobs">
+    <button type="button" class="f-btn on" data-f="all">All</button>
+    <button type="button" class="f-btn" data-f="waiting">Waiting</button>
+    <button type="button" class="f-btn" data-f="ready">Printing / Ready</button>
+    <button type="button" class="f-btn" data-f="paid">Paid</button>
+  </div>
+  <div id="jobsRoot"><div class="empty">Loading live print requests…</div></div>
+</main>
+<div class="modal-bg" id="pinModal" role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+  <div class="modal">
+    <h3 id="pinTitle">Switch worker</h3>
+    <p>Enter your 4-digit PIN so prints and cash/UPI collections are tracked under your name.</p>
+    <select id="pinWorkerSelect" aria-label="Worker"></select>
+    <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="4-digit PIN" autocomplete="off">
+    <div class="modal-err" id="pinErr"></div>
+    <div class="modal-acts">
+      <button type="button" class="btn" id="pinCancelBtn">Cancel</button>
+      <button type="button" class="btn primary" id="pinOkBtn">Sign in</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+const STAFF_KEY="{{STAFF_KEY}}";
+const LOCKED_WORKER={{STAFF_IDENTITY_JSON}};
+const $=id=>document.getElementById(id);
+const ICONS={
+  printer:'<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+  phone:'<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  cash:'<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+  upi:'<rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  circleCheck:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  ban:'<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>'
+};
+function icon(name){
+  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','i');s.setAttribute('aria-hidden','true');
+  s.innerHTML=ICONS[name]||'';
+  return s;
+}
+let filter='all';
+let jobs=[];
+let staffList=[];
+let authFailed=false;
+let activeWorker=LOCKED_WORKER || (()=>{try{return JSON.parse(localStorage.getItem('ph.staff.worker')||'null');}catch{return null;}})();
+const inFlight=new Set();
+
+function esc(s){
+  return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function showToast(msg, warn){
+  const t=$('toast');
+  t.textContent=msg;
+  t.classList.toggle('warn', Boolean(warn));
+  t.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t=setTimeout(()=>t.classList.remove('show'), warn?3600:2400);
+}
+function roleLabel(r){
+  if(!r)return '';
+  return r.charAt(0).toUpperCase()+r.slice(1);
+}
+function syncWorkerBar(){
+  const bar=$('workerBar');
+  const lbl=$('workerLabel');
+  const sw=$('switchWorkerBtn');
+  const lock=$('lockBadge');
+  if(LOCKED_WORKER){
+    bar.style.display='flex';
+    lbl.innerHTML='Signed in as <strong>'+esc(LOCKED_WORKER.name)+'</strong> · '+esc(roleLabel(LOCKED_WORKER.role));
+    sw.style.display='none';
+    lock.style.display='inline-flex';
+    return;
+  }
+  lock.style.display='none';
+  if(!staffList.length){
+    bar.style.display='none';
+    return;
+  }
+  bar.style.display='flex';
+  sw.style.display='inline-block';
+  if(activeWorker){
+    lbl.innerHTML='Signed in as <strong>'+esc(activeWorker.name)+'</strong> · '+esc(roleLabel(activeWorker.role));
+    sw.textContent='Switch';
+  }else{
+    lbl.innerHTML='<strong>No worker selected</strong>';
+    sw.textContent='Pick worker';
+  }
+}
+document.querySelectorAll('.f-btn').forEach(b=>{
+  b.onclick=()=>{
+    filter=b.dataset.f;
+    document.querySelectorAll('.f-btn').forEach(x=>x.classList.toggle('on',x===b));
+    render();
+  };
+});
+
+$('switchWorkerBtn').onclick=()=>{
+  const sel=$('pinWorkerSelect');
+  sel.replaceChildren();
+  const anyOpt=document.createElement('option');
+  anyOpt.value='';anyOpt.textContent='Any worker (match by PIN)';
+  sel.appendChild(anyOpt);
+  for(const w of staffList){
+    const o=document.createElement('option');
+    o.value=w.id;o.textContent=w.name+' ('+roleLabel(w.role)+')';
+    if(activeWorker&&activeWorker.id===w.id)o.selected=true;
+    sel.appendChild(o);
+  }
+  $('pinInput').value='';
+  $('pinErr').textContent='';
+  $('pinModal').classList.add('open');
+  setTimeout(()=>$('pinInput').focus(),50);
+};
+$('pinCancelBtn').onclick=()=>$('pinModal').classList.remove('open');
+$('pinOkBtn').onclick=async()=>{
+  const pin=$('pinInput').value.trim();
+  const staffId=$('pinWorkerSelect').value||undefined;
+  if(!pin){$('pinErr').textContent='Enter your 4-digit PIN.';return;}
+  try{
+    const res=await fetch('/api/staff/verify-pin?key='+encodeURIComponent(STAFF_KEY),{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({pin,staffId})
+    });
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok||!data.ok){
+      $('pinErr').textContent=data.error||'Invalid PIN';
+      return;
+    }
+    activeWorker=data.staff;
+    localStorage.setItem('ph.staff.worker',JSON.stringify(activeWorker));
+    $('pinModal').classList.remove('open');
+    syncWorkerBar();
+    showToast('Signed in as '+activeWorker.name);
+  }catch{
+    $('pinErr').textContent='Could not verify PIN';
+  }
+};
+
+// Instant on-screen result; the server mirrors the same change and the PC confirms it.
+function applyLocal(job, action){
+  if(action==='paid_cash'){job.paid=true;job.paymentMethod='cash';}
+  else if(action==='paid_upi'){job.paid=true;job.paymentMethod='upi';}
+  else if(action==='print_pc'){job.status='printing';}
+  else if(action==='mark_ready'){job.status='ready';}
+  else if(action==='mark_done'){job.status='collected';}
+  else if(action==='cancel'){job.status='cancelled';}
+  const w=activeWorker;
+  if(w&&w.name)job.actedByStaffName=w.name;
+}
+async function sendAction(job, action){
+  const lockKey=job.id+':'+action;
+  if(inFlight.has(lockKey))return;
+  inFlight.add(lockKey);
+  render();
+  try{
+    const payload={
+      jobId:job.id,
+      token:job.token,
+      action,
+      staffId:activeWorker?activeWorker.id:undefined,
+      staffName:activeWorker?activeWorker.name:undefined
+    };
+    const res=await fetch('/api/staff/action?key='+encodeURIComponent(STAFF_KEY),{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    const data=await res.json().catch(()=>({}));
+    if(res.status===409||data.conflict){
+      showToast(data.message||'Already updated by another counter', true);
+      await loadJobs();
+      return;
+    }
+    if(!res.ok)throw new Error(data.error||'Action failed');
+    const live=jobs.find(x=>x.id===job.id);
+    if(live)applyLocal(live,action);
+    showToast(data.message||'Synced with counter');
+    inFlight.delete(lockKey);
+    render();
+    await loadJobs();
+  }catch(e){
+    showToast(e.message||'Could not reach counter', true);
+  }finally{
+    inFlight.delete(lockKey);
+    render();
+  }
+}
+
+function printOnPhone(job){
+  const url='/api/staff/file?key='+encodeURIComponent(STAFF_KEY)+'&id='+encodeURIComponent(job.id)+'&token='+encodeURIComponent(job.token);
+  const w=window.open(url,'_blank');
+  if(w){
+    w.addEventListener('load',()=>{try{w.print();}catch{}});
+    showToast('Opened document for phone print sheet');
+  }else{
+    window.location.href=url;
+  }
+}
+
+function hasFile(j){
+  if(typeof j.hasFile==='boolean')return j.hasFile;
+  return Boolean(j.savedPath);
+}
+function filteredJobs(){
+  return jobs.filter(j=>{
+    if(filter==='waiting')return j.status==='received'||j.status==='approved';
+    if(filter==='ready')return j.status==='printing'||j.status==='ready';
+    if(filter==='paid')return Boolean(j.paid);
+    return true;
+  });
+}
+function mkBtn(cls,iconName,label,onClick,job,action){
+  const b=document.createElement('button');
+  b.type='button';
+  b.className='btn'+(cls?' '+cls:'');
+  b.dataset.action=action||'';
+  if(iconName)b.appendChild(icon(iconName));
+  b.appendChild(document.createTextNode(label));
+  if(action&&inFlight.has(job.id+':'+action)){b.classList.add('busy');}
+  b.onclick=onClick;
+  return b;
+}
+function pill(text,cls){
+  const s=document.createElement('span');
+  s.className='pill'+(cls?' '+cls:'');
+  s.textContent=text;
+  return s;
+}
+function methodLabel(j){
+  return j.paymentMethod==='upi'?'UPI':j.paymentMethod==='cash'?'Cash':'';
+}
+function strip(text,cls){
+  const d=document.createElement('div');
+  d.className='paid-strip'+(cls?' '+cls:'');
+  d.appendChild(icon(cls==='muted'?'ban':'circleCheck'));
+  const t=document.createElement('span');t.textContent=text;
+  d.appendChild(t);
+  return d;
+}
+
+function render(){
+  const root=$('jobsRoot');
+  root.replaceChildren();
+  if(authFailed){
+    const d=document.createElement('div');
+    d.className='empty bad';
+    d.textContent='This phone link is no longer valid. Ask the shop owner for a new link.';
+    root.appendChild(d);
+    return;
+  }
+  const list=filteredJobs();
+  if(!list.length){
+    const d=document.createElement('div');
+    d.className='empty';
+    d.textContent=jobs.length?'No jobs in this filter.':'No print requests yet. Incoming customer QR files appear here automatically.';
+    root.appendChild(d);
+    return;
+  }
+  for(const j of list){
+    const card=document.createElement('article');
+    card.className='job';
+    card.dataset.job=j.token||j.id;
+    const finished=j.status==='collected';
+    const cancelled=j.status==='cancelled';
+    const method=methodLabel(j);
+
+    // Top row: code + status pills on the left, amount on the right.
+    const top=document.createElement('div');top.className='j-top';
+    const left=document.createElement('div');left.className='j-l';
+    const idRow=document.createElement('div');idRow.className='j-id';
+    const tok=document.createElement('span');tok.className='j-token';tok.textContent=j.token||('#'+j.requestNo);
+    idRow.appendChild(tok);
+    idRow.appendChild(j.status==='collected'?pill('Done','ok'):j.status==='ready'?pill('Ready','ok'):j.status==='printing'?pill('Printing','blue'):cancelled?pill('Cancelled','bad'):pill('Waiting','warn'));
+    idRow.appendChild(j.paid?pill('Paid · '+(method||'Paid'),'ok'):pill('Unpaid','warn'));
+    left.appendChild(idRow);
+    const amt=document.createElement('div');amt.className='j-amt';amt.textContent=j.amount>0?'₹'+j.amount:'';
+    top.append(left,amt);
+    card.appendChild(top);
+
+    // Title + muted subtitle + handled-by.
+    const title=document.createElement('div');title.className='j-name';
+    title.textContent=(j.title||'Print job')+(j.customerName?' · '+j.customerName:'');
+    card.appendChild(title);
+    const spec=[(j.colour==='colour'?'Colour':'B&W'),(j.sides==='double'?'Double-sided':'Single-sided'),(j.copies||1)+' copy',(j.pages||1)+'p',j.paper||'A4'].join(' · ');
+    const meta=document.createElement('div');meta.className='j-meta';meta.textContent=spec;
+    card.appendChild(meta);
+    if(j.actedByStaffName){
+      const by=document.createElement('div');by.className='j-meta';
+      by.textContent='Handled by '+j.actedByStaffName;
+      card.appendChild(by);
+    }
+    if(Array.isArray(j.requestedServices)&&j.requestedServices.length){
+      const sv=document.createElement('div');sv.className='j-svc';
+      for(const s of j.requestedServices)sv.appendChild(pill(s,'blue'));
+      card.appendChild(sv);
+    }
+
+    const file=hasFile(j);
+    const acts=document.createElement('div');acts.className='actions';
+
+    if(cancelled){
+      card.appendChild(strip('Request cancelled','muted'));
+      root.appendChild(card);
+      continue;
+    }
+
+    if(finished&&j.paid){
+      // Completed + paid: one clear confirmation, optional reprint.
+      card.appendChild(strip('Paid via '+(method||'—')+' · Done'));
+      if(file){
+        acts.appendChild(mkBtn('wide','printer','Reprint on PC',()=>sendAction(j,'print_pc'),j,'print_pc'));
+        card.appendChild(acts);
+      }
+      root.appendChild(card);
+      continue;
+    }
+
+    if(!finished){
+      acts.appendChild(mkBtn('primary'+(file?'':' wide'),'printer','Print on PC',()=>sendAction(j,'print_pc'),j,'print_pc'));
+      if(file)acts.appendChild(mkBtn('','phone','Print on Phone',()=>printOnPhone(j),j,''));
+    }
+    if(j.paid){
+      card.appendChild(strip('Paid via '+(method||'—')));
+    }else{
+      acts.appendChild(mkBtn('','cash','Paid Cash',()=>sendAction(j,'paid_cash'),j,'paid_cash'));
+      acts.appendChild(mkBtn('','upi','Paid UPI',()=>sendAction(j,'paid_upi'),j,'paid_upi'));
+    }
+    if(!finished){
+      acts.appendChild(mkBtn('done wide','check','Mark Done',()=>sendAction(j,'mark_done'),j,'mark_done'));
+    }else{
+      card.appendChild(strip('Done · payment pending','muted'));
+    }
+    card.appendChild(acts);
+    root.appendChild(card);
+  }
+}
+
+async function loadJobs(){
+  try{
+    const res=await fetch('/api/staff/jobs?key='+encodeURIComponent(STAFF_KEY));
+    if(res.status===403){authFailed=true;$('liveBadge').textContent='● Link revoked';$('liveBadge').classList.add('off');render();return;}
+    if(!res.ok)throw new Error('Unavailable');
+    const data=await res.json();
+    authFailed=false;
+    jobs=Array.isArray(data.jobs)?data.jobs:[];
+    if(Array.isArray(data.staff)){
+      staffList=data.staff;
+      if(!LOCKED_WORKER&&activeWorker&&!staffList.some(w=>w.id===activeWorker.id)){
+        activeWorker=null;
+        localStorage.removeItem('ph.staff.worker');
+      }
+      syncWorkerBar();
+    }
+    if(data.shopName)$('shopSub').textContent='Mobile Counter · '+data.shopName;
+    $('liveBadge').textContent='● Live sync ('+jobs.length+')';
+    $('liveBadge').classList.remove('off');
+    render();
+  }catch{
+    $('liveBadge').textContent='● Reconnecting…';
+    $('liveBadge').classList.add('off');
+  }
+}
+
+syncWorkerBar();
+void loadJobs();
+setInterval(()=>{void loadJobs();},2500);
+</script>
+</body>
+</html>

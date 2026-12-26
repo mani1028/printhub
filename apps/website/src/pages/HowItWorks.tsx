@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "../Link";
 
 const FLOW = [
-  ["Install", "Put PrintHub on the Windows or macOS computer that already has the printer. Sign in with the shop account.", "/hero/computer.png?v=4", "PrintHub print queue on the shop computer"],
-  ["Show the QR", "Print the shop QR and keep it at the counter. Customers scan it with the phone camera.", "/hero/phone.png?v=4", "Phone showing the PrintHub QR upload screen"],
-  ["Customer uploads", "The phone browser opens on shop Wi-Fi. The customer sends a PDF or photo. No customer app and no account.", "/hero/phone.png?v=4", "Phone showing the PrintHub QR upload screen"],
-  ["Review and print", "The file arrives on the shop computer. Edit pages or use optional ink saver, then print on the installed printer.", "/hero/computer.png?v=4", "PrintHub print queue on the shop computer"],
+  ["Install", "Put PrintHub on the Windows or macOS computer that already has the printer. Sign in inside the app; your permanent shop link is ready.", "/hero/computer.png?v=4", "PrintHub print queue on the shop computer"],
+  ["Show the QR", "Print your permanent shop QR and keep it at the counter. It never changes, even after a restart.", "/hero/phone.png?v=4", "Phone showing the PrintHub QR upload screen"],
+  ["Customer uploads", "The phone browser opens on mobile data or shop Wi-Fi. The customer sends a PDF or photo, picks extras like Lamination with one tap, and watches live print progress. No app, no account.", "/hero/phone.png?v=4", "Phone showing the PrintHub QR upload screen"],
+  ["Review and print", "The file arrives on the shop computer. Edit pages, choose an Ink Saver mode, then print from the PC or from your phone at /staff. Mark Paid (Cash or UPI) and Done.", "/hero/computer.png?v=4", "PrintHub print queue on the shop computer"],
   ["Collect", "The customer collects with the token. Files stay on the shop computer.", "/hero/printer.png?v=4", "Shop printer with a page in the output tray"],
 ] as const;
 
@@ -78,7 +78,7 @@ export function HowItWorks() {
       <header className="page-hero">
         <div className="page-hero-copy">
           <h1>Scan, upload, print, collect</h1>
-          <p>The customer uses the phone browser on shop Wi-Fi. You print from the computer that already has the printer.</p>
+          <p>The customer uses the phone browser on mobile data or shop Wi-Fi. You print from the computer that already has the printer.</p>
           <div className="hero-actions">
             <Link to="/download" className="btn">Download free</Link>
           </div>
@@ -130,11 +130,11 @@ export function HowItWorks() {
         <div className="split-notes">
           <article>
             <h3>Shop</h3>
-            <p>A Windows or macOS computer, a printer already installed on it, and the PrintHub desktop app. The website account links that computer.</p>
+            <p>A Windows or macOS computer, a printer already installed on it, and the PrintHub desktop app. Download the app and sign up inside the app.</p>
           </article>
           <article>
             <h3>Customer</h3>
-            <p>A phone browser and the shop QR. The phone must be on the same shop Wi-Fi as the computer. No customer account.</p>
+            <p>A phone browser and the shop QR. Mobile data or shop Wi-Fi both work. No customer account.</p>
           </article>
         </div>
       </section>

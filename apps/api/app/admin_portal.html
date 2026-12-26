@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="/favicon.ico" type="image/svg+xml">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>PrintHub Sign In</title>
+<style nonce="__CSP_NONCE__">
+:root{--ocean:#006fe6;--action:#005cc5;--mist:#eaf4ff;--ink:#172337;--slate:#526477;--canvas:#f3f6f9;--line:#dce3eb;--ready:#167347;--waiting:#915600;--failed:#b42318;--surface:#fff;--radius:12px}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden}
+body{font-family:"Outfit","Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--canvas);color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.45}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3,p{margin:0}
+.muted{color:var(--slate)}
+.small{font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#b9c6d6}
+.btn.primary{background:var(--ocean);border-color:var(--ocean);color:#fff}
+.btn.primary:hover{background:var(--action)}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px}
+.btn:disabled{opacity:.55;cursor:default}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.tab:focus-visible,.seg label:focus-within{outline:3px solid rgba(0,111,230,.35);outline-offset:1px}
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=search],select{width:100%;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+label.f{display:block;font-size:13px;font-weight:600;color:var(--slate);margin-bottom:6px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;letter-spacing:-.01em}
+.logo{width:34px;height:34px;border-radius:10px;background:var(--ocean);display:grid;place-items:center;color:#fff;font-weight:800;font-size:16px}
+.err{background:#fdecea;color:var(--failed);border:1px solid #f5c6c1;padding:10px 12px;border-radius:10px;font-size:14px}
+.ok{background:#e8f6ee;color:var(--ready);border:1px solid #bfe3cd;padding:10px 12px;border-radius:10px;font-size:14px}
+/* login */
+.login-wrap{min-height:100vh;display:grid;place-items:center;padding:20px}
+.login{width:100%;max-width:400px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:28px;box-shadow:0 4px 16px rgba(23,35,55,.08)}
+.login h1{font-size:24px;margin:18px 0 4px;letter-spacing:-.02em}
+.login form{display:grid;gap:14px;margin-top:20px}
+.login .btn{width:100%;min-height:46px}
+/* app */
+.top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top-actions{display:flex;gap:8px;align-items:center}
+.who{font-size:13px;color:var(--slate)}
+main{max-width:1180px;margin:0 auto;padding:20px}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 1px 3px rgba(15,23,42,.04);min-width:0}
+.kpi .l{font-size:13px;color:var(--slate);font-weight:600}
+.kpi .v{font-size:28px;font-weight:700;letter-spacing:-.02em;margin-top:4px;overflow-wrap:anywhere}
+.kpi .s{font-size:12px;color:var(--slate);margin-top:2px}
+.tabs{display:flex;gap:6px;margin:22px 0 14px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font-weight:600;color:var(--slate);cursor:pointer;white-space:nowrap}
+.tab[aria-selected=true]{color:var(--ocean);border-bottom-color:var(--ocean)}
+.tab .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--ocean);color:#fff;font-size:12px;line-height:20px;text-align:center}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 1px 3px rgba(15,23,42,.04)}
+.card h2{font-size:18px;letter-spacing:-.01em}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap}
+.bar .grow{flex:1 1 240px;max-width:380px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:#f8fafc;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--slate);font-weight:700}
+tr:last-child td{border-bottom:0}
+td .nm{font-weight:600}
+td .sub{font-size:12px;color:var(--slate);overflow-wrap:anywhere}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#eef2f6;color:var(--slate);white-space:nowrap}
+.badge.green{background:#e8f6ee;color:var(--ready)}
+.badge.amber{background:#fdf3e1;color:var(--waiting)}
+.badge.red{background:#fdecea;color:var(--failed)}
+.badge.blue{background:var(--mist);color:var(--action)}
+.empty{padding:28px;text-align:center;color:var(--slate)}
+.ads-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:16px}
+.ads-grid .full{grid-column:1/-1}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.seg label{position:relative;padding:9px 18px;font-weight:600;cursor:pointer;color:var(--slate);border-right:1px solid var(--line)}
+.seg label:last-child{border-right:0}
+.seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.seg label.on{background:var(--ocean);color:#fff}
+.hint{font-size:12px;color:var(--slate);margin-top:6px}
+.sg{display:grid;gap:12px}
+.sg-item{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}
+.sg-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sg-title{font-weight:700;font-size:16px;overflow-wrap:anywhere}
+.sg-body{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#2c3a4d;font-size:14px}
+.sg-meta{font-size:12px;color:var(--slate);overflow-wrap:anywhere}
+.sg-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.filters{display:flex;gap:10px;flex-wrap:wrap}
+.filters select{width:auto;min-width:150px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:20;max-width:90vw}
+@media(max-width:980px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kpi .v{font-size:24px}
+  main{padding:14px}
+  .top-in{padding:10px 14px}
+  .who{display:none}
+  .ads-grid{grid-template-columns:1fr}
+  .btn .lbl-long{display:none}
+}
+
+.btn.danger{color:var(--failed)}
+.sw{display:flex;align-items:center;gap:12px;cursor:pointer;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;min-height:46px}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw .track{flex:none;width:42px;height:24px;border-radius:99px;background:#c5d0dc;position:relative;transition:background .15s}
+.sw .track::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.sw input:checked+.track{background:var(--ocean)}
+.sw input:checked+.track::after{transform:translateX(18px)}
+.sw input:focus-visible+.track{outline:3px solid rgba(0,111,230,.35);outline-offset:2px}
+.sw .sw-t{font-weight:600;font-size:14px}
+.sw .sw-s{display:block;font-weight:400;font-size:12px;color:var(--slate)}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+.form-grid .full{grid-column:1/-1}
+.sec-h{font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--slate);margin:6px 0 -4px}
+.sw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.modal-back{position:fixed;inset:0;background:rgba(15,23,42,.45);display:grid;place-items:center;padding:16px;z-index:30;overflow-y:auto}
+.modal{width:100%;max-width:640px;background:var(--surface);border-radius:16px;border:1px solid var(--line);box-shadow:0 18px 48px rgba(15,23,42,.25);padding:22px;max-height:calc(100vh - 32px);overflow-y:auto}
+.modal h2{font-size:20px;letter-spacing:-.01em}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+textarea{width:100%;min-height:70px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;resize:vertical}
+.cell-actions{white-space:nowrap}
+@media(max-width:640px){.form-grid,.sw-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<section id="login" class="login-wrap" hidden>
+  <div class="login">
+    <div class="brand"><span class="logo">P</span><span>PrintHub</span></div>
+    <h1>PrintHub Sign In</h1>
+    <p class="muted small">One sign-in for everyone. Admins open the Admin Dashboard; shop accounts use the PrintHub Desktop app.</p>
+    <form id="loginForm" autocomplete="on">
+      <div><label class="f" for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required></div>
+      <div><label class="f" for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+      <div id="loginErr" class="err" role="alert" hidden></div>
+      <div id="loginInfo" class="ok" role="status" hidden></div>
+      <button class="btn primary" id="loginBtn" type="submit">Sign in</button>
+    </form>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <header class="top"><div class="top-in">
+    <div class="brand"><span class="logo">P</span><span>PrintHub Admin</span></div>
+    <div class="top-actions">
+      <span class="who" id="who"></span>
+      <button class="btn sm" id="refreshBtn" type="button">Refresh</button>
+      <button class="btn sm" id="logoutBtn" type="button">Sign out</button>
+    </div>
+  </div></header>
+  <main>
+    <div id="topErr" class="err" role="alert" hidden></div>
+    <section class="kpis" aria-label="Key numbers">
+      <div class="kpi"><div class="l">Total shops</div><div class="v" id="k-shops">–</div></div>
+      <div class="kpi"><div class="l">Active (30d)</div><div class="v" id="k-active">–</div></div>
+      <div class="kpi"><div class="l">Online PCs</div><div class="v" id="k-online">–</div><div class="s" id="k-online-s"></div></div>
+      <div class="kpi"><div class="l">Ads gate</div><div class="v" id="k-ads">–</div><div class="s" id="k-ads-s"></div></div>
+      <div class="kpi"><div class="l">New suggestions</div><div class="v" id="k-sugg">–</div></div>
+    </section>
+
+    <div class="tabs" role="tablist" aria-label="Admin sections">
+      <button class="tab" role="tab" id="tab-shops" aria-selected="true" aria-controls="panel-shops" type="button">Shops &amp; Devices</button>
+      <button class="tab" role="tab" id="tab-ads" aria-selected="false" aria-controls="panel-ads" type="button">Ads Control</button>
+      <button class="tab" role="tab" id="tab-feat" aria-selected="false" aria-controls="panel-feat" type="button">Feature Controls</button>
+      <button class="tab" role="tab" id="tab-acct" aria-selected="false" aria-controls="panel-acct" type="button">Admin Account</button>
+      <button class="tab" role="tab" id="tab-sugg" aria-selected="false" aria-controls="panel-sugg" type="button">Suggestions<span class="cnt" id="tab-sugg-cnt" hidden>0</span></button>
+    </div>
+
+    <section id="panel-shops" class="card" role="tabpanel" aria-labelledby="tab-shops">
+      <div class="bar">
+        <h2>Shops &amp; Devices</h2>
+        <div class="grow"><input id="shopSearch" type="search" placeholder="Search shop, slug, email or city" aria-label="Search shops"></div>
+      </div>
+      <div class="tw"><table>
+        <thead><tr><th>Shop</th><th>Hub / Station</th><th>PCs</th><th>Jobs</th><th>Status</th><th>Last seen</th><th>Created</th><th>Actions</th></tr></thead>
+        <tbody id="shopRows"></tbody>
+      </table></div>
+      <div id="shopEmpty" class="empty" hidden>No shops match.</div>
+    </section>
+
+    <section id="panel-ads" class="card" role="tabpanel" aria-labelledby="tab-ads" hidden>
+      <div class="bar"><h2>Ads Control</h2><span id="adsBadge" class="badge"></span></div>
+      <p class="muted small">Changes apply live to every app and customer page within a few seconds. No restart needed.</p>
+      <div class="ads-grid">
+        <div class="full">
+          <label class="f">Ads switch</label>
+          <div class="seg" id="adsMode" role="radiogroup" aria-label="Ads switch">
+            <label><input type="radio" name="adsmode" value="auto"> Auto</label>
+            <label><input type="radio" name="adsmode" value="on"> On</label>
+            <label><input type="radio" name="adsmode" value="off"> Off</label>
+          </div>
+          <p class="hint">Auto turns ads on by itself once enough shops are active. On / Off force it for everyone.</p>
+        </div>
+        <div>
+          <label class="f" for="minShops">Minimum active shops</label>
+          <input id="minShops" type="number" min="0" max="100000" step="1">
+          <p class="hint" id="minHint"></p>
+        </div>
+        <div>
+          <label class="f" for="provider">Ad provider</label>
+          <select id="provider"><option value="adsense">AdSense</option><option value="b2b">Direct sponsors (B2B)</option><option value="custom">Custom</option></select>
+        </div>
+        <div class="full"><button class="btn primary" id="adsSave" type="button">Save ads settings</button></div>
+        <div class="full"><p class="hint" id="unitHint"></p></div>
+      </div>
+    </section>
+
+
+    <section id="panel-feat" class="card" role="tabpanel" aria-labelledby="tab-feat" hidden>
+      <div class="bar"><h2>Feature Controls</h2><span id="featBadge" class="badge"></span></div>
+      <p class="muted small">Global PrintHub switches. Saved instantly and picked up by the desktop and web apps through the app config.</p>
+      <div class="form-grid">
+        <div class="full sw-grid">
+          <label class="sw"><input type="checkbox" id="cfAds"><span class="track"></span><span><span class="sw-t">Global ads enabled</span><span class="sw-s">On = show ads now. Off = ads switch on automatically at the threshold.</span></span></label>
+          <label class="sw"><input type="checkbox" id="cfBridge"><span class="track"></span><span><span class="sw-t">Cloud Bridge enabled</span><span class="sw-s">Customer upload links work for every shop.</span></span></label>
+          <label class="sw"><input type="checkbox" id="cfMaint"><span class="track"></span><span><span class="sw-t">Maintenance mode</span><span class="sw-s">Pauses customer uploads while you update.</span></span></label>
+          <label class="sw"><input type="checkbox" id="cfSample"><span class="track"></span><span><span class="sw-t">Sample ads preview</span><span class="sw-s">Show sample sponsor banner and 5-second video ad preview on customer pages for testing before live ads go live.</span></span></label>
+        </div>
+        <div><label class="f" for="cfThreshold">Ad activation shop threshold</label><input id="cfThreshold" type="number" min="0" max="100000" step="1"><p class="hint">Active shops needed before ads switch on automatically (default 5).</p></div>
+        <div><label class="f" for="cfSupport">Support email</label><input id="cfSupport" type="email" maxlength="320" placeholder="support@example.com"></div>
+        <div class="full"><label class="f" for="cfBanner">Announcement banner</label><input id="cfBanner" type="text" maxlength="240" placeholder="Short message shown to shops (leave empty for none)"></div>
+        <div id="cfErr" class="err full" role="alert" hidden></div>
+        <div class="full"><button class="btn primary" id="cfSave" type="button">Save feature controls</button></div>
+      </div>
+    </section>
+
+    <section id="panel-acct" class="card" role="tabpanel" aria-labelledby="tab-acct" hidden>
+      <div class="bar"><h2>Admin Account</h2></div>
+      <p class="muted small">Your admin sign-in. Changes apply immediately to the PrintHub sign-in screen on web and desktop.</p>
+      <form id="acctForm" autocomplete="off" class="form-grid">
+        <div><label class="f" for="acName">Name</label><input id="acName" type="text" maxlength="120" autocomplete="off"></div>
+        <div><label class="f" for="acEmail">Email</label><input id="acEmail" type="email" maxlength="320" autocomplete="off"></div>
+        <div class="full sec-h">Change password (optional)</div>
+        <div><label class="f" for="acCur">Current password</label><input id="acCur" type="password" autocomplete="current-password"></div>
+        <div></div>
+        <div><label class="f" for="acNew">New password</label><input id="acNew" type="password" autocomplete="new-password"></div>
+        <div><label class="f" for="acNew2">Confirm new password</label><input id="acNew2" type="password" autocomplete="new-password"></div>
+        <div id="acErr" class="err full" role="alert" hidden></div>
+        <div class="full"><button class="btn primary" id="acSave" type="submit">Save account</button></div>
+      </form>
+    </section>
+
+    <section id="panel-sugg" class="card" role="tabpanel" aria-labelledby="tab-sugg" hidden>
+      <div class="bar">
+        <h2>Suggestions</h2>
+        <div class="filters">
+          <select id="fType" aria-label="Filter by type"><option value="">All types</option><option value="bug">Bug reports</option><option value="feature">Feature requests</option><option value="suggestion">Suggestions</option></select>
+          <select id="fStatus" aria-label="Filter by status"><option value="">All statuses</option><option value="new">New</option><option value="reviewed">Reviewed</option><option value="done">Done</option></select>
+        </div>
+      </div>
+      <div id="sgList" class="sg"></div>
+      <div id="sgEmpty" class="empty" hidden>Nothing here yet.</div>
+    </section>
+  </main>
+</div>
+
+<div id="shopModal" class="modal-back" hidden>
+  <form class="modal" id="shopForm" role="dialog" aria-modal="true" aria-labelledby="mTitle" autocomplete="off">
+    <h2 id="mTitle">Edit shop</h2>
+    <p class="muted small" id="mSub"></p>
+    <div class="form-grid">
+      <div class="full"><label class="f" for="mName">Shop name</label><input id="mName" type="text" maxlength="200" required></div>
+      <div><label class="f" for="mEmail">Owner email</label><input id="mEmail" type="email" maxlength="320" required></div>
+      <div><label class="f" for="mSlug">Slug</label><input id="mSlug" type="text" maxlength="64"><p class="hint">Customer link: /b/<span id="mSlugPrev"></span>. Changing it breaks printed QR codes.</p></div>
+      <div><label class="f" for="mCity">City</label><input id="mCity" type="text" maxlength="120"></div>
+      <div><label class="f" for="mPhone">Phone</label><input id="mPhone" type="text" maxlength="40"></div>
+      <div class="full"><label class="f" for="mStatus">Status</label><select id="mStatus"><option value="active">Active</option><option value="suspended">Suspended</option></select><p class="hint">Suspended shops cannot sign in and their customer link goes offline.</p></div>
+      <div class="full sec-h">Features</div>
+      <div class="full sw-grid">
+        <label class="sw"><input type="checkbox" data-feat="ads_enabled"><span class="track"></span><span class="sw-t">Ads enabled</span></label>
+        <label class="sw"><input type="checkbox" data-feat="cloud_bridge"><span class="track"></span><span class="sw-t">Cloud Bridge</span></label>
+        <label class="sw"><input type="checkbox" data-feat="shop_mode"><span class="track"></span><span class="sw-t">Shop Mode</span></label>
+        <label class="sw"><input type="checkbox" data-feat="ink_saver"><span class="track"></span><span class="sw-t">Ink Saver</span></label>
+        <label class="sw"><input type="checkbox" data-feat="multi_printer"><span class="track"></span><span class="sw-t">Multi-printer</span></label>
+        <label class="sw"><input type="checkbox" data-feat="staff_hub"><span class="track"></span><span class="sw-t">Staff Hub</span></label>
+      </div>
+      <div id="mErr" class="err full" role="alert" hidden></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="mCancel" type="button">Cancel</button>
+      <button class="btn primary" id="mSave" type="submit">Save changes</button>
+    </div>
+  </form>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script nonce="__CSP_NONCE__">
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { data: null, tab: "shops" };
+  var TYPE_LABEL = { bug: "Bug report", feature: "Feature request", suggestion: "Suggestion" };
+  var TYPE_CLASS = { bug: "red", feature: "blue", suggestion: "" };
+  var STATUS_LABEL = { new: "New", reviewed: "Reviewed", done: "Done" };
+  var STATUS_CLASS = { new: "amber", reviewed: "blue", done: "green" };
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+  function fmtDate(iso) {
+    if (!iso) return "—";
+    var d = new Date(iso);
+    if (isNaN(d)) return "—";
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  }
+  function ago(iso) {
+    if (!iso) return "never";
+    var s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 90) return "just now";
+    if (s < 3600) return Math.round(s / 60) + " min ago";
+    if (s < 86400) return Math.round(s / 3600) + " h ago";
+    return Math.round(s / 86400) + " d ago";
+  }
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.hidden = false;
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+  function api(method, path, body) {
+    var opt = { method: method, credentials: "same-origin", headers: {} };
+    if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+    return fetch(path, opt).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { var e = new Error(typeof j.detail === "string" ? j.detail : "Request failed (" + r.status + ")"); e.status = r.status; throw e; }
+        return j;
+      });
+    });
+  }
+
+  function showLogin(msg) {
+    $("app").hidden = true; $("login").hidden = false;
+    var e = $("loginErr"); e.hidden = !msg; e.textContent = msg || "";
+  }
+  function showApp() { $("login").hidden = true; $("app").hidden = false; }
+
+  function load() {
+    return Promise.all([api("GET", "/api/v1/admin/overview"), api("GET", "/api/v1/admin/config"), api("GET", "/api/v1/admin/account")]).then(function (res) {
+      var d = res[0]; state.config = res[1]; state.account = res[2];
+      state.data = d; showApp(); render();
+      $("topErr").hidden = true;
+    }).catch(function (e) {
+      if (e.status === 401) { showLogin(""); return; }
+      showApp(); var t = $("topErr"); t.hidden = false; t.textContent = e.message;
+    });
+  }
+
+
+  /* ---------- shop edit modal ---------- */
+  var FEATS = ["ads_enabled", "cloud_bridge", "shop_mode", "ink_saver", "multi_printer", "staff_hub"];
+  var editing = null;
+  function openEdit(s) {
+    editing = s;
+    $("mTitle").textContent = "Edit " + s.name;
+    $("mSub").textContent = "Changes apply to this shop right away.";
+    $("mName").value = s.name; $("mEmail").value = s.owner_email || s.email || ""; $("mSlug").value = s.slug || "";
+    $("mCity").value = s.city || ""; $("mPhone").value = s.phone || "";
+    $("mStatus").value = s.account_status || "active";
+    $("mSlugPrev").textContent = s.slug || "your-slug";
+    FEATS.forEach(function (k) { document.querySelector("[data-feat=" + k + "]").checked = !!(s.features && s.features[k]); });
+    $("mErr").hidden = true;
+    $("shopModal").hidden = false;
+    $("mName").focus();
+  }
+  function closeEdit() { $("shopModal").hidden = true; editing = null; }
+  function saveShop(ev) {
+    ev.preventDefault();
+    if (!editing) return;
+    var feats = {};
+    FEATS.forEach(function (k) { feats[k] = document.querySelector("[data-feat=" + k + "]").checked; });
+    var body = { name: $("mName").value, owner_email: $("mEmail").value, city: $("mCity").value, phone: $("mPhone").value,
+      status: $("mStatus").value, features: feats };
+    var slug = $("mSlug").value.trim();
+    if (slug) body.slug = slug;
+    var btn = $("mSave"); btn.disabled = true; btn.textContent = "Saving…";
+    api("PATCH", "/api/v1/admin/shops/" + encodeURIComponent(editing.id), body).then(function () {
+      closeEdit(); toast("Shop saved"); return load();
+    }).catch(function (e) {
+      if (e.status === 401) { closeEdit(); showLogin(""); return; }
+      var m = $("mErr"); m.textContent = e.message; m.hidden = false;
+    }).then(function () { btn.disabled = false; btn.textContent = "Save changes"; });
+  }
+
+  /* ---------- feature controls ---------- */
+  function renderConfig() {
+    var c = state.config; if (!c) return;
+    $("cfAds").checked = !!c.ads_global_enabled; $("cfBridge").checked = !!c.cloud_bridge_enabled; $("cfMaint").checked = !!c.maintenance_mode; $("cfSample").checked = c.sample_ads_preview === true;
+    if (document.activeElement !== $("cfThreshold")) $("cfThreshold").value = c.ad_activation_shop_threshold;
+    if (document.activeElement !== $("cfSupport")) $("cfSupport").value = c.support_email || "";
+    if (document.activeElement !== $("cfBanner")) $("cfBanner").value = c.announcement_banner || "";
+    var b = $("featBadge");
+    b.textContent = c.maintenance_mode ? "Maintenance on" : "All systems live";
+    b.className = "badge " + (c.maintenance_mode ? "amber" : "green");
+  }
+  function saveConfig() {
+    var thr = parseInt($("cfThreshold").value, 10);
+    var e = $("cfErr");
+    if (isNaN(thr) || thr < 0) { e.textContent = "Enter a valid shop threshold."; e.hidden = false; return; }
+    e.hidden = true;
+    var btn = $("cfSave"); btn.disabled = true;
+    api("PATCH", "/api/v1/admin/config", {
+      ads_global_enabled: $("cfAds").checked, ad_activation_shop_threshold: thr, cloud_bridge_enabled: $("cfBridge").checked,
+      maintenance_mode: $("cfMaint").checked, sample_ads_preview: $("cfSample").checked, announcement_banner: $("cfBanner").value, support_email: $("cfSupport").value
+    }).then(function (c) { state.config = c; renderConfig(); toast("Feature controls saved"); return load(); })
+      .catch(function (er) { e.textContent = er.message; e.hidden = false; })
+      .then(function () { btn.disabled = false; });
+  }
+
+  /* ---------- admin account ---------- */
+  function renderAccount() {
+    var a = state.account; if (!a) return;
+    if (document.activeElement !== $("acName")) $("acName").value = a.name || "";
+    if (document.activeElement !== $("acEmail")) $("acEmail").value = a.email || "";
+  }
+  function saveAccount(ev) {
+    ev.preventDefault();
+    var e = $("acErr"); e.hidden = true;
+    var body = { name: $("acName").value, email: $("acEmail").value };
+    var np = $("acNew").value, np2 = $("acNew2").value, cur = $("acCur").value;
+    if (np || np2 || cur) {
+      if (!cur) { e.textContent = "Enter your current password to change it."; e.hidden = false; return; }
+      if (np !== np2) { e.textContent = "New password and confirmation do not match."; e.hidden = false; return; }
+      if (!np) { e.textContent = "Enter a new password."; e.hidden = false; return; }
+      body.current_password = cur; body.new_password = np;
+    }
+    var btn = $("acSave"); btn.disabled = true;
+    api("PATCH", "/api/v1/admin/account", body).then(function (a) {
+      $("acCur").value = ""; $("acNew").value = ""; $("acNew2").value = "";
+      state.account = { name: a.name, email: a.email, updated_at: a.updated_at };
+      $("who").textContent = a.email; renderAccount(); toast("Account saved");
+    }).catch(function (er) { e.textContent = er.message; e.hidden = false; })
+      .then(function () { btn.disabled = false; });
+  }
+
+  function render() {
+    var d = state.data; if (!d) return;
+    var a = d.ads_status;
+    $("k-shops").textContent = d.total_shops;
+    $("k-active").textContent = d.active_shops_30d;
+    $("k-online").textContent = d.online_devices;
+    $("k-online-s").textContent = "of " + d.total_devices + " PCs";
+    $("k-ads").textContent = a.active_shops + " / " + a.min_shops + " shops";
+    $("k-ads-s").textContent = adsLine(a);
+    $("k-sugg").textContent = d.suggestions_new;
+    var c = $("tab-sugg-cnt"); c.hidden = !d.suggestions_new; c.textContent = d.suggestions_new;
+    renderShops(); renderAds(); renderSuggestions(); renderConfig(); renderAccount();
+  }
+
+  function adsLine(a) {
+    if (a.serving_now) return "Serving now";
+    if (a.mode === "off") return "Switched off";
+    if (a.mode === "auto" && a.waiting_for > 0) return "Waiting for " + a.waiting_for + " shop" + (a.waiting_for === 1 ? "" : "s");
+    if (!a.has_ad_units) return "No ad unit set";
+    return "Not serving";
+  }
+
+  function renderShops() {
+    var q = $("shopSearch").value.trim().toLowerCase();
+    var body = $("shopRows"); body.textContent = "";
+    var rows = state.data.shops.filter(function (s) {
+      return !q || [s.name, s.slug, s.email, s.city, s.phone].join(" ").toLowerCase().indexOf(q) >= 0;
+    });
+    rows.forEach(function (s) {
+      var tr = el("tr");
+      var td = el("td"); td.appendChild(el("div", "nm", s.name));
+      var sub = [s.slug && ("/b/" + s.slug), s.email, s.city, s.phone].filter(Boolean).join(" · ");
+      if (sub) td.appendChild(el("div", "sub", sub));
+      tr.appendChild(td);
+      tr.appendChild(el("td", "", s.hub_count + " Hub / " + s.station_count + " Station"));
+      tr.appendChild(el("td", "", s.online_devices + " online / " + s.device_count));
+      tr.appendChild(el("td", "", s.jobs_count));
+      var st = el("td"); st.appendChild(el("span", "badge " + ({ online: "green", active: "blue", inactive: "", suspended: "red" }[s.status] || ""), s.status.charAt(0).toUpperCase() + s.status.slice(1)));
+      tr.appendChild(st);
+      tr.appendChild(el("td", "", ago(s.last_seen)));
+      tr.appendChild(el("td", "", fmtDate(s.created_at)));
+      var ac = el("td", "cell-actions");
+      var eb = el("button", "btn sm", "Edit"); eb.type = "button"; eb.setAttribute("data-edit", s.id);
+      eb.setAttribute("aria-label", "Edit " + s.name);
+      eb.addEventListener("click", function () { openEdit(s); });
+      ac.appendChild(eb); tr.appendChild(ac);
+      body.appendChild(tr);
+    });
+    $("shopEmpty").hidden = rows.length > 0;
+  }
+
+  function setSeg(mode) {
+    var radios = document.querySelectorAll("input[name=adsmode]");
+    for (var i = 0; i < radios.length; i++) {
+      radios[i].checked = radios[i].value === mode;
+      radios[i].parentNode.className = radios[i].checked ? "on" : "";
+    }
+  }
+  function renderAds() {
+    var a = state.data.ads_status;
+    var b = $("adsBadge");
+    b.textContent = adsLine(a);
+    b.className = "badge " + (a.serving_now ? "green" : a.mode === "off" ? "" : "amber");
+    setSeg(a.mode);
+    if (document.activeElement !== $("minShops")) $("minShops").value = a.min_shops;
+    var sel = $("provider");
+    if (![].some.call(sel.options, function (o) { return o.value === a.provider; })) {
+      var o = el("option", "", a.provider); o.value = a.provider; sel.appendChild(o);
+    }
+    sel.value = a.provider;
+    $("minHint").textContent = a.active_shops + " shop" + (a.active_shops === 1 ? " is" : "s are") + " active right now (heartbeat in the last 30 days).";
+    $("unitHint").textContent = a.has_ad_units ? "" : "No ad unit ID is configured on the server yet, so nothing can be shown even when ads are On.";
+  }
+
+  function renderSuggestions() {
+    var ft = $("fType").value, fs = $("fStatus").value;
+    var list = $("sgList"); list.textContent = "";
+    var rows = state.data.suggestions.filter(function (g) { return (!ft || g.type === ft) && (!fs || g.status === fs); });
+    rows.forEach(function (g) {
+      var it = el("article", "sg-item");
+      var top = el("div", "sg-top");
+      top.appendChild(el("span", "badge " + (TYPE_CLASS[g.type] || ""), TYPE_LABEL[g.type] || g.type));
+      top.appendChild(el("span", "badge " + (STATUS_CLASS[g.status] || ""), STATUS_LABEL[g.status] || g.status));
+      it.appendChild(top);
+      it.appendChild(el("div", "sg-title", g.title));
+      it.appendChild(el("div", "sg-body", g.details));
+      var who = [g.shop_name, g.sender_name, g.sender_email].filter(Boolean).join(" · ") || "Anonymous";
+      it.appendChild(el("div", "sg-meta", who + " — " + fmtDate(g.created_at)));
+      var act = el("div", "sg-actions");
+      [["reviewed", "Mark Reviewed"], ["done", "Mark Done"], ["new", "Reopen"]].forEach(function (p) {
+        if (g.status === p[0]) return;
+        if (p[0] === "new" && g.status === "new") return;
+        if (p[0] === "reviewed" && g.status === "done") return;
+        var btn = el("button", "btn sm" + (p[0] === "done" ? " primary" : ""), p[1]); btn.type = "button";
+        btn.addEventListener("click", function () { setStatus(g.id, p[0], btn); });
+        act.appendChild(btn);
+      });
+      it.appendChild(act);
+      list.appendChild(it);
+    });
+    $("sgEmpty").hidden = rows.length > 0;
+  }
+
+  function setStatus(id, status, btn) {
+    btn.disabled = true;
+    api("PATCH", "/api/v1/admin/suggestions/" + encodeURIComponent(id), { status: status })
+      .then(function () { toast("Marked " + STATUS_LABEL[status].toLowerCase()); return load(); })
+      .catch(function (e) { btn.disabled = false; toast(e.message); });
+  }
+
+  function saveAds() {
+    var mode = (document.querySelector("input[name=adsmode]:checked") || {}).value || "auto";
+    var min = parseInt($("minShops").value, 10);
+    if (isNaN(min) || min < 0) { toast("Enter a valid minimum number of shops."); return; }
+    var btn = $("adsSave"); btn.disabled = true;
+    api("PATCH", "/api/v1/admin/ads", {
+      enabled: mode === "auto" ? null : mode === "on",
+      min_shops: min,
+      provider: $("provider").value
+    }).then(function () { toast("Ads settings saved"); return load(); })
+      .catch(function (e) { toast(e.message); })
+      .then(function () { btn.disabled = false; });
+  }
+
+  function selectTab(name) {
+    state.tab = name;
+    ["shops", "ads", "feat", "acct", "sugg"].forEach(function (n) {
+      $("tab-" + n).setAttribute("aria-selected", n === name ? "true" : "false");
+      $("panel-" + n).hidden = n !== name;
+    });
+  }
+
+  $("loginForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var btn = $("loginBtn"); btn.disabled = true; btn.textContent = "Signing in…";
+    $("loginInfo").hidden = true;
+    api("POST", "/auth/login", { email: $("email").value, password: $("password").value })
+      .then(function (r) {
+        $("password").value = "";
+        if (r.role === "admin") { $("who").textContent = r.email; return load(); }
+        // Shop account: no admin access here. The server only set shop tokens, which this page never stores.
+        showLogin("");
+        var info = $("loginInfo");
+        info.textContent = "You're signed in as a shop account. Shop owners and staff work in the PrintHub Desktop app — open it and sign in with the same email. This page is for admins only.";
+        info.hidden = false;
+      })
+      .catch(function (e) { showLogin(e.message); })
+      .then(function () { btn.disabled = false; btn.textContent = "Sign in"; });
+  });
+  $("logoutBtn").addEventListener("click", function () {
+    api("POST", "/api/v1/admin/logout").catch(function () {}).then(function () { state.data = null; showLogin(""); });
+  });
+  $("refreshBtn").addEventListener("click", function () { load().then(function () { toast("Refreshed"); }); });
+  $("shopSearch").addEventListener("input", renderShops);
+  $("fType").addEventListener("change", renderSuggestions);
+  $("fStatus").addEventListener("change", renderSuggestions);
+  $("adsSave").addEventListener("click", saveAds);
+  document.querySelectorAll("input[name=adsmode]").forEach(function (r) { r.addEventListener("change", function () { setSeg(r.value); }); });
+  ["shops", "ads", "feat", "acct", "sugg"].forEach(function (n) { $("tab-" + n).addEventListener("click", function () { selectTab(n); }); });
+  $("shopForm").addEventListener("submit", saveShop);
+  $("mCancel").addEventListener("click", closeEdit);
+  $("shopModal").addEventListener("click", function (ev) { if (ev.target === $("shopModal")) closeEdit(); });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !$("shopModal").hidden) closeEdit(); });
+  $("mSlug").addEventListener("input", function () { $("mSlugPrev").textContent = $("mSlug").value.trim().toLowerCase() || "your-slug"; });
+  $("cfSave").addEventListener("click", saveConfig);
+  $("acctForm").addEventListener("submit", saveAccount);
+
+  api("GET", "/api/v1/admin/session").then(function (r) {
+    if (r.authenticated) { $("who").textContent = r.email; return load(); }
+    showLogin("");
+  }).catch(function () { showLogin(""); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{SHOP}} — Queue Display · PrintHub</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: rgba(15, 23, 42, 0.07);
+    --line: rgba(15, 23, 42, 0.06);
+    --text: #0b1220;
+    --muted: #64748b;
+    --faint: #94a3b8;
+    --blue: #2563eb;
+    --blue-ink: #1d4ed8;
+    --blue-ring: rgba(37, 99, 235, 0.18);
+    --green: #10b981;
+    --green-ink: #047857;
+    --green-soft: #ecfdf5;
+    --slate: #94a3b8;
+    --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.12);
+    --shadow-spot: 0 1px 2px rgba(37, 99, 235, 0.08), 0 14px 34px -16px rgba(37, 99, 235, 0.35);
+  }
+  [data-theme="dark"] {
+    --bg: #0b1120;
+    --surface: #151d2e;
+    --surface-2: #1b2538;
+    --border: rgba(148, 163, 184, 0.12);
+    --line: rgba(148, 163, 184, 0.1);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --faint: #64748b;
+    --blue: #3b82f6;
+    --blue-ink: #93c5fd;
+    --blue-ring: rgba(59, 130, 246, 0.28);
+    --green: #34d399;
+    --green-ink: #6ee7b7;
+    --green-soft: rgba(16, 185, 129, 0.14);
+    --slate: #64748b;
+    --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 30px -16px rgba(0, 0, 0, 0.7);
+    --shadow-spot: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 16px 40px -18px rgba(37, 99, 235, 0.55);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 36px 6px; flex-shrink: 0; }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .mark {
+    width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+    color: #fff; display: grid; place-items: center; flex-shrink: 0; box-shadow: 0 6px 14px -6px rgba(37, 99, 235, 0.6);
+  }
+  .mark svg { width: 19px; height: 19px; }
+  .shop { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .live {
+    display: inline-flex; align-items: center; gap: 6px; margin-left: 4px; padding: 3px 9px 3px 8px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 600; background: var(--green-soft); color: var(--green-ink); flex-shrink: 0;
+  }
+  .live .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s ease-in-out infinite; }
+  .live.offline { background: rgba(217, 119, 6, 0.12); color: #b45309; }
+  .live.offline .dot { background: #d97706; animation: none; }
+  .top-right { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+  .clock { font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .sep { width: 1px; height: 22px; background: var(--line); }
+  .tools { display: flex; align-items: center; gap: 2px; }
+  .icon-btn {
+    display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 0;
+    background: transparent; color: var(--faint); cursor: pointer; transition: background 0.15s ease, color 0.15s ease;
+  }
+  .icon-btn:hover { background: var(--surface-2); color: var(--text); }
+  .icon-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .icon-btn svg { width: 17px; height: 17px; }
+
+  .banner {
+    display: none; align-items: center; justify-content: center; gap: 8px; margin: 8px 36px 0; padding: 8px 16px;
+    border-radius: 12px; background: rgba(217, 119, 6, 0.1); color: #b45309; font-size: 13px; font-weight: 600;
+  }
+  .banner.show { display: flex; }
+
+  .board {
+    flex: 1; display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
+    gap: 22px; padding: 18px 36px 14px; min-height: 0;
+  }
+  .board[hidden], .disabled[hidden], .footer[hidden] { display: none; }
+  .zone { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .zone-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 14px; flex-shrink: 0; }
+  .zone-head h2, .zone-head h1 {
+    margin: 0; display: flex; align-items: center; gap: 10px;
+    font-size: 14px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted);
+  }
+  .ready .zone-head h1 { color: var(--green-ink); }
+  .printing .zone-head h2 { color: var(--blue-ink); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+  .dot.green { background: var(--green); box-shadow: 0 0 0 4px var(--green-soft); }
+  .dot.blue { background: var(--blue); box-shadow: 0 0 0 4px var(--blue-ring); }
+  .dot.slate { background: var(--slate); box-shadow: 0 0 0 4px var(--surface-2); }
+  .dot.pulse { animation: pulse 1.8s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.3); opacity: 0.5; } }
+  .count {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 24px; padding: 0 9px;
+    border-radius: 999px; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .count.green { background: var(--green-soft); color: var(--green-ink); }
+  .count.blue { background: var(--blue-ring); color: var(--blue-ink); }
+  .count.slate { background: var(--surface-2); color: var(--muted); }
+
+  .ready-grid {
+    flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(128px, 1fr); gap: 16px; padding: 2px; align-content: stretch;
+  }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow); min-width: 0; }
+  .ready-card {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 20px 24px 18px;
+    position: relative; overflow: hidden;
+  }
+  .ready-card::before {
+    content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 4px; border-radius: 0 4px 4px 0;
+    background: var(--green); opacity: 0.9;
+  }
+  .ready-card.pop { animation: pop 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+  @keyframes pop { 0% { transform: scale(0.95); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+  .card-top { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .token {
+    font-size: clamp(34px, 3.4vw, 44px); line-height: 1; font-weight: 800; letter-spacing: -0.035em;
+    font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+  .name { font-size: 17px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .ready-tag {
+    display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; font-size: 12.5px; font-weight: 700;
+    color: var(--green-ink); background: var(--green-soft); border-radius: 999px; padding: 4px 10px 4px 8px;
+  }
+  .ready-tag svg { width: 12px; height: 12px; }
+
+  .rail { display: flex; flex-direction: column; gap: 22px; min-height: 0; min-width: 0; }
+  .printing { flex: 0 0 auto; }
+  .board.no-waiting .printing { flex: 1 1 auto; }
+  .print-list { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; padding: 2px; }
+  .board.no-waiting .print-list { flex: 1; }
+  .print-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 20px 22px; border-radius: 20px;
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); border-color: transparent; color: #fff; box-shadow: var(--shadow-spot);
+  }
+  [data-theme="dark"] .print-card { background: linear-gradient(135deg, #1e40af 0%, #1d3a8a 100%); border-color: rgba(96, 165, 250, 0.25); }
+  .print-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .print-card .token { font-size: clamp(30px, 2.8vw, 36px); color: #fff; }
+  .print-card .name { color: rgba(255, 255, 255, 0.82); font-size: 16px; }
+  .print-tag {
+    display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: 12.5px; font-weight: 600; color: #fff;
+    background: rgba(255, 255, 255, 0.16); border-radius: 999px; padding: 6px 12px 6px 10px;
+  }
+  .print-tag .dot { width: 7px; height: 7px; background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25); }
+
+  .next {
+    flex: 1 1 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    box-shadow: var(--shadow); padding: 18px 18px 14px;
+  }
+  .next[hidden] { display: none; }
+  .next .zone-head { padding: 0 4px 10px; }
+  .next-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; overflow-y: auto; min-height: 0; }
+  .next-item { display: grid; grid-template-columns: 28px auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 11px 8px; border-radius: 12px; }
+  .next-item + .next-item { border-top: 1px solid var(--line); border-radius: 0; }
+  .next-pos {
+    width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2);
+    color: var(--muted); font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .next-item:first-child .next-pos { background: var(--blue-ring); color: var(--blue-ink); }
+  .next-token { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .next-name { font-size: 15px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+  .next-empty { padding: 18px 8px; color: var(--faint); font-size: 14px; }
+
+  .empty {
+    grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    gap: 6px; padding: 32px 16px; color: var(--muted); border: 1.5px dashed var(--border); border-radius: 20px; min-height: 180px;
+  }
+  .empty.small { min-height: 112px; padding: 20px 16px; background: var(--surface); }
+  .empty strong { font-size: 16px; color: var(--text); font-weight: 600; }
+  .empty span { font-size: 13.5px; }
+  .empty-ico { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 6px; background: var(--green-soft); color: var(--green-ink); }
+  .empty-ico svg { width: 20px; height: 20px; }
+
+  .disabled { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; }
+  .disabled .empty-ico { background: var(--surface-2); color: var(--muted); width: 56px; height: 56px; }
+  .disabled strong { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .disabled span { color: var(--muted); font-size: 15px; }
+
+  .footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 40px 18px; flex-shrink: 0; font-size: 13.5px; }
+  .footer-msg { color: var(--muted); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .footer-brand { color: var(--faint); font-size: 12px; font-weight: 600; flex-shrink: 0; }
+
+  @media (max-width: 1100px) {
+    .topbar { padding: 14px 22px 4px; }
+    .board { padding: 14px 22px 10px; gap: 16px; }
+    .footer { padding: 8px 26px 14px; }
+    .token { font-size: 34px; }
+  }
+  @media (max-width: 860px) {
+    body { overflow: auto; height: auto; min-height: 100vh; }
+    .board { grid-template-columns: 1fr; }
+    .ready-grid { grid-auto-rows: minmax(120px, auto); }
+  }
+  @media (prefers-reduced-motion: reduce) { .dot.pulse, .live .dot, .ready-card.pop { animation: none; } }
+  .board.no-waiting .printing {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: var(--shadow); padding: 18px 16px 16px;
+  }
+  .board.no-waiting .printing .zone-head { padding: 0 6px 14px; }
+  .board.no-waiting .print-card { padding: 26px 24px; }
+  .board.no-waiting .print-card .token { font-size: clamp(34px, 3.2vw, 42px); }
+  .board.no-waiting .printing .empty { flex: 1; }
+  .board.no-waiting .print-list { flex: 1; }
+  .board.no-waiting .print-card { flex: 1 1 0; min-height: 120px; }
+  .board.no-waiting .print-card .token { font-size: clamp(40px, 4.4vw, 60px); }
+  .board.no-waiting .print-card .name { font-size: 20px; }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V4h10v4"></path><rect x="3" y="8" width="18" height="8" rx="2"></rect><path d="M7 13h10v7H7z"></path></svg>
+      </div>
+      <div class="shop" id="shopName">{{SHOP}}</div>
+      <span class="live" id="livePill" role="status"><span class="dot"></span><span id="liveText">Live</span></span>
+    </div>
+    <div class="top-right">
+      <span class="clock" id="clock" aria-label="Current time">--:--</span>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="tools">
+        <button type="button" class="icon-btn" id="themeBtn" title="Switch to dark" aria-label="Toggle dark mode">
+          <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="fsBtn" title="Fullscreen" aria-label="Toggle fullscreen">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="banner" id="offlineBanner" role="status">Connection to counter PC paused — reconnecting automatically…</div>
+
+  <main class="board" id="board">
+    <section class="zone ready" aria-label="Ready for pickup">
+      <div class="zone-head">
+        <h1><span class="dot green" aria-hidden="true"></span>Ready for pickup</h1>
+        <span class="count green" id="readyCount">0</span>
+      </div>
+      <div class="ready-grid" id="readyGrid"></div>
+    </section>
+
+    <aside class="rail">
+      <section class="zone printing" aria-label="Now printing">
+        <div class="zone-head">
+          <h2><span class="dot blue pulse" aria-hidden="true"></span>Now printing</h2>
+          <span class="count blue" id="printingCount">0</span>
+        </div>
+        <div class="print-list" id="printingList"></div>
+      </section>
+
+      <section class="zone next" id="nextZone" aria-label="Up next">
+        <div class="zone-head">
+          <h2><span class="dot slate" aria-hidden="true"></span>Up next</h2>
+          <span class="count slate" id="waitingCount">0</span>
+        </div>
+        <ol class="next-list" id="waitingList"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <div class="disabled" id="disabledNotice" hidden>
+    <span class="empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+    <strong>Queue display is turned off</strong>
+    <span>The shop can turn it back on in PrintHub Settings → Shop &amp; General → Token queue display.</span>
+  </div>
+
+  <footer class="footer">
+    <span class="footer-msg" id="footerMsg">Please collect your prints at the counter</span>
+    <span class="footer-brand">Powered by PrintHub</span>
+  </footer>
+
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+  let knownReady = null;
+  let busy = false;
+  let settingsTheme = 'match';
+  let manualTheme = null;
+  let showNames = true;
+  let appDark = null;
+
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  const MOON = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  const SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+
+  function tickClock(){
+    $('clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  tickClock();
+  setInterval(tickClock, 10000);
+
+  function systemDark(){ try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch { return false; } }
+  function applyTheme(){
+    const base = settingsTheme === 'light' || settingsTheme === 'dark' ? settingsTheme : (appDark === null ? (systemDark() ? 'dark' : 'light') : (appDark ? 'dark' : 'light'));
+    const t = manualTheme || base;
+    document.documentElement.setAttribute('data-theme', t);
+    $('themeIcon').innerHTML = t === 'dark' ? SUN : MOON;
+    $('themeBtn').title = t === 'dark' ? 'Switch to light' : 'Switch to dark';
+  }
+  applyTheme();
+  try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch {}
+  $('themeBtn').onclick = () => {
+    manualTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme();
+  };
+
+  $('fsBtn').onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.().catch(() => {});
+  };
+  document.addEventListener('fullscreenchange', () => { $('fsBtn').title = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'; });
+
+  function esc(s){
+    return String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function renderReady(list){
+    const el = $('readyGrid');
+    $('readyCount').textContent = String(list.length);
+    if (!list.length) {
+      el.innerHTML = '<div class="empty"><span class="empty-ico">' + CHECK + '</span><strong>No prints ready yet</strong><span>Finished orders will appear here for pickup</span></div>';
+      return;
+    }
+    el.innerHTML = list.map((item) => {
+      const isNew = knownReady && !knownReady.has(item.token);
+      const nm = showNames && item.customerName ? '<span class="name">' + esc(item.customerName) + '</span>' : '<span class="name" aria-hidden="true"></span>';
+      return '<div class="card ready-card' + (isNew ? ' pop' : '') + '"><div class="card-top"><span class="token">' + esc(item.token) + '</span></div>'
+        + '<div class="card-bottom">' + nm + '<span class="ready-tag">' + CHECK + 'Ready</span></div></div>';
+    }).join('');
+  }
+
+  function renderPrinting(list){
+    const el = $('printingList');
+    $('printingCount').textContent = String(list.length);
+    if (!list.length) {
+      el.innerHTML = '<div class="empty small"><strong>Printers idle</strong><span>Orders being printed will show here</span></div>';
+      return;
+    }
+    el.innerHTML = list.slice(0, 6).map((item) => {
+      const nm = showNames && item.customerName ? '<span class="name">' + esc(item.customerName) + '</span>' : '';
+      return '<div class="card print-card"><div class="print-main"><span class="token">' + esc(item.token) + '</span>' + nm + '</div>'
+        + '<span class="print-tag"><span class="dot blue pulse" aria-hidden="true"></span>Printing now</span></div>';
+    }).join('');
+  }
+
+  function renderWaiting(list){
+    const el = $('waitingList');
+    $('waitingCount').textContent = String(list.length);
+    if (!list.length) { el.innerHTML = '<li class="next-empty">No tokens waiting</li>'; return; }
+    el.innerHTML = list.slice(0, 12).map((item, i) => {
+      const nm = showNames && item.customerName ? '<span class="next-name">' + esc(item.customerName) + '</span>' : '<span></span>';
+      return '<li class="next-item"><span class="next-pos">' + (i + 1) + '</span><span class="next-token">' + esc(item.token) + '</span>' + nm + '</li>';
+    }).join('');
+  }
+
+  function applySettings(st){
+    st = st || {};
+    const theme = st.theme === 'light' || st.theme === 'dark' ? st.theme : 'match';
+    if (theme !== settingsTheme) { settingsTheme = theme; manualTheme = null; applyTheme(); }
+    showNames = st.showCustomerName !== false;
+    if (typeof st.appDark === 'boolean' && st.appDark !== appDark) { appDark = st.appDark; applyTheme(); }
+    const showWaiting = st.showWaitingList !== false;
+    $('nextZone').hidden = !showWaiting;
+    $('board').classList.toggle('no-waiting', !showWaiting);
+    const msg = typeof st.footerMessage === 'string' && st.footerMessage.trim() ? st.footerMessage.trim() : 'Please collect your prints at the counter';
+    $('footerMsg').textContent = msg;
+    const enabled = st.enabled !== false;
+    $('board').hidden = !enabled;
+    $('disabledNotice').hidden = enabled;
+  }
+
+  function setOnline(ok){
+    $('livePill').classList.toggle('offline', !ok);
+    $('liveText').textContent = ok ? 'Live' : 'Reconnecting';
+    $('offlineBanner').classList.toggle('show', !ok);
+  }
+
+  async function poll(){
+    if (busy || document.hidden) return;
+    busy = true;
+    try {
+      const res = await fetch('/api/queue-display', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (data.shopName) $('shopName').textContent = data.shopName;
+      applySettings(data.settings);
+      const ready = Array.isArray(data.ready) ? data.ready : [];
+      const printing = Array.isArray(data.nowPrinting) ? data.nowPrinting : [];
+      const waiting = Array.isArray(data.waiting) ? data.waiting : [];
+      renderReady(ready);
+      renderPrinting(printing);
+      renderWaiting(waiting);
+      knownReady = new Set(ready.map((x) => x.token));
+      setOnline(data.online !== false);
+    } catch {
+      setOnline(false);
+    } finally {
+      busy = false;
+    }
+  }
+
+  poll();
+  setInterval(poll, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+})();
+</script>
+</body>
+</html>

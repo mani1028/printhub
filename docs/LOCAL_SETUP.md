@@ -9,7 +9,7 @@
 
 Same email/password on both.
 
-**Test login:** `demo@printhub.shop` / `PrintHub2025`  
+**Account:** Create your own account on `/register` or in the desktop app.  
 **API:** `http://95.217.40.106:8800`
 
 ## Copy this tree to your Mac

@@ -1,0 +1,12 @@
+title = "PrintHub gitleaks"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Rust/Node build artifacts under apps (not application secrets)"
+paths = [
+  '''(?i)apps/desktop/src-tauri/target/''',
+  '''(?i)apps/desktop/node_modules/''',
+  '''(?i)apps/website/node_modules/''',
+]
