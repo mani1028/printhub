@@ -41,7 +41,12 @@ export function ShopHubCard({
 	onSignOut,
 	createPairing,
 	renderPairing,
+	offlineDemo,
+	onDemoSignIn,
 }: {
+	/** Offline demo: hide pairing codes, Main PC links and connect codes. */
+	offlineDemo?: boolean;
+	onDemoSignIn?: () => void;
 	settings: Settings;
 	patch: (p: Partial<Settings>) => void;
 	flash: (m: string) => void;
@@ -59,7 +64,7 @@ export function ShopHubCard({
 		settings.shopRole === "station" || settings.shopRole === "standalone"
 			? settings.shopRole
 			: "hub";
-	const hasAccount = apiConfigured && Boolean(storedProfile());
+	const hasAccount = !offlineDemo && apiConfigured && Boolean(storedProfile());
 	const thisPublicId = devicePublicId();
 	const [devs, setDevs] = useState<DeviceInfo[] | null>(null);
 	const [loading, setLoading] = useState(hasAccount);
@@ -314,6 +319,33 @@ export function ShopHubCard({
 		if (r === "standalone") return { cls: "muted", text: "Separate" };
 		return { cls: "green", text: "Connected" };
 	};
+
+	if (offlineDemo) {
+		return (
+			<section className="card section-card shop-computers-card">
+				<div className="shop-computers-head">
+					<div className="shop-computers-title">
+						<h2 className="card-title">Shop computers</h2>
+						<p className="small muted devices-lead">
+							Link extra counter computers to share one print queue and billing.
+						</p>
+					</div>
+				</div>
+				<div className="demo-lock-notice" role="note">
+					<span className="demo-lock-notice-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+							<rect x="4" y="10.5" width="16" height="10" rx="2.5" />
+							<path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
+						</svg>
+					</span>
+					<p>Sign in free to link extra computers, set up your Mobile Counter (/staff), or activate your shop QR.</p>
+					<button type="button" className="btn small secondary" onClick={onDemoSignIn}>
+						Sign in
+					</button>
+				</div>
+			</section>
+		);
+	}
 
 	return (
 		<section className="card section-card shop-computers-card">

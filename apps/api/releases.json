@@ -14,10 +14,15 @@
     "macos": {
       "url": "/downloads/PrintHub-0.1.0-macos.dmg",
       "filename": "PrintHub-0.1.0-macos.dmg",
-      "size_bytes": 6062229,
-      "sha256": "751c9fa13aa6870ddbe25897336d0f276a19671671b6c45c5c8ab4bd0c283b85"
+      "size_bytes": 6069330,
+      "sha256": "a1fcadecab024e50c2f806bff9854ba57617eeaf48897369af9ea0b0dc9609c7"
     },
-    "windows": null
+    "windows": {
+      "url": "/downloads/PrintHub-0.1.0-windows-x64.exe",
+      "filename": "PrintHub-0.1.0-windows-x64.exe",
+      "size_bytes": 4633224,
+      "sha256": "919263f77b259188430984e6c863bccc9fe0a295376c16a7ed61ad377c7ebf84"
+    }
   },
   "download_page_url": "/download",
   "mandatory": false

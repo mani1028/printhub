@@ -38,7 +38,12 @@ export function StaffSettingsCard({
 	flash,
 	fail,
 	staffBaseUrl,
+	offlineDemo,
+	onDemoSignIn,
 }: {
+	/** Offline demo: hide personal /staff phone links and their QR codes. */
+	offlineDemo?: boolean;
+	onDemoSignIn?: () => void;
 	settings: Settings;
 	patch: (p: Partial<Settings>) => void;
 	flash: (m: string) => void;
@@ -63,7 +68,7 @@ export function StaffSettingsCard({
 	};
 
 	useEffect(() => {
-		if (!qrWorker) {
+		if (!qrWorker || offlineDemo) {
 			setQrDataUrl("");
 			return;
 		}
@@ -78,7 +83,7 @@ export function StaffSettingsCard({
 		return () => {
 			live = false;
 		};
-	}, [qrWorker, staffBaseUrl]);
+	}, [qrWorker, staffBaseUrl, offlineDemo]);
 
 	const openAdd = () => {
 		setEditing(null);
@@ -202,6 +207,21 @@ export function StaffSettingsCard({
 				</button>
 			</div>
 
+			{offlineDemo && (
+				<div className="demo-lock-notice" role="note" style={{ marginBottom: 14 }}>
+					<span className="demo-lock-notice-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+							<rect x="4" y="10.5" width="16" height="10" rx="2.5" />
+							<path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
+						</svg>
+					</span>
+					<p>Sign in free to link extra computers, set up your Mobile Counter (/staff), or activate your shop QR.</p>
+					<button type="button" className="btn small secondary" onClick={onDemoSignIn}>
+						Sign in
+					</button>
+				</div>
+			)}
+
 			{staff.length === 0 ? (
 				<div className="staff-empty">
 					<p style={{ margin: 0, fontWeight: 600 }}>Running solo? No workers needed.</p>
@@ -222,10 +242,11 @@ export function StaffSettingsCard({
 									{!w.active && <span className="pill amber">Disabled</span>}
 								</div>
 								<div className="small muted">
-									PIN: <span className="pin-dots" aria-label="4-digit PIN set">••••</span> · Personal phone link active
+									PIN: <span className="pin-dots" aria-label="4-digit PIN set">••••</span> · {offlineDemo ? "Phone link needs sign-in" : "Personal phone link active"}
 								</div>
 							</div>
 							<div className="staff-row-actions">
+								{!offlineDemo && (
 								<button
 									type="button"
 									className="btn small secondary"
@@ -236,6 +257,8 @@ export function StaffSettingsCard({
 									<QrCode size={14} aria-hidden="true" />
 									Phone link
 								</button>
+								)}
+								{!offlineDemo && (
 								<button
 									type="button"
 									className="btn small secondary"
@@ -245,6 +268,7 @@ export function StaffSettingsCard({
 									<RotateCcw size={14} aria-hidden="true" />
 									Revoke phone
 								</button>
+								)}
 								<button
 									type="button"
 									className="btn small secondary"
@@ -331,7 +355,7 @@ export function StaffSettingsCard({
 				</Modal>
 			)}
 
-			{qrWorker && (
+			{qrWorker && !offlineDemo && (
 				<Modal
 					open
 					title={`${qrWorker.name}'s phone link`}

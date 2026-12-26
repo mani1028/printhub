@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { HeroField } from "../HeroField";
 import { Link } from "../Link";
-import { FAQ, FEATURE_GROUPS, STEPS } from "../content";
+import { FAQ, HOME_FEATURES, STEPS } from "../content";
 
 const STRIP = [
   [QrCode, "QR upload", "Scan and send"],
@@ -90,32 +90,31 @@ export function Home() {
       </section>
 
       <div className="mk">
-        <section className="mk-section" id="features" aria-labelledby="features-title">
+        <section className="mk-section mk-showcase" id="features" aria-labelledby="features-title">
           <div className="mk-container">
             <div className="mk-head">
               <p className="mk-kicker">Features</p>
               <h2 id="features-title">Everything your counter needs, in one app</h2>
               <p>From receiving files to printing, getting paid, and closing the day, PrintHub keeps the whole counter organised.</p>
             </div>
-            <div className="mk-feature-grid">
-              {FEATURE_GROUPS.map(({ id, icon: Icon, title, summary, points, isNew }, i) => (
-                <article className={`mk-card${i === 0 ? " is-wide" : ""}`} key={id} id={`feature-${id}`}>
-                  <div className="mk-card-copy">
-                    <div className="mk-card-top">
-                      <span className="mk-icon mk-icon-lg"><Icon size={22} aria-hidden /></span>
-                      {isNew && <span className="mk-new">New</span>}
-                    </div>
-                    <h3>{title}</h3>
-                    <p>{summary}</p>
-                  </div>
-                  <ul className="mk-points">
-                    {points.map((p) => (
-                      <li key={p}><Check size={15} aria-hidden /><span>{p}</span></li>
+            <div className="mk-bento">
+              {HOME_FEATURES.map(({ icon: Icon, title, text, points, chip }) => (
+                <article className="mk-bento-card" key={title}>
+                  <span className="mk-icon mk-bento-icon"><Icon size={22} aria-hidden /></span>
+                  <h3>{title}</h3>
+                  <p className="mk-bento-text">{text}</p>
+                  <ul className="mk-bento-points">
+                    {points.map((pt) => (
+                      <li key={pt}><Check size={15} strokeWidth={2.5} aria-hidden /><span>{pt}</span></li>
                     ))}
                   </ul>
+                  <p className="mk-chip">{chip}</p>
                 </article>
               ))}
             </div>
+            <p className="mk-center mk-showcase-more">
+              <Link to="/features" className="mk-textlink">Explore all 10 feature areas <ArrowRight size={15} aria-hidden /></Link>
+            </p>
           </div>
         </section>
 
@@ -126,9 +125,9 @@ export function Home() {
               <h2 id="steps-title">Up and running in 3 simple steps</h2>
             </div>
             <ol className="mk-steps">
-              {STEPS.map(([title, detail], i) => (
+              {STEPS.map(([title, detail], n) => (
                 <li key={title}>
-                  <span className="mk-step-num">{i + 1}</span>
+                  <span className="mk-step-num">{n + 1}</span>
                   <h3>{title}</h3>
                   <p>{detail}</p>
                 </li>
@@ -137,7 +136,6 @@ export function Home() {
             <p className="mk-center"><Link to="/how-it-works" className="mk-textlink">See the full flow <ArrowRight size={15} aria-hidden /></Link></p>
           </div>
         </section>
-
         <section className="mk-section" id="pricing" aria-labelledby="pricing-title">
           <div className="mk-container mk-pricing-grid">
             <div className="mk-price-card">

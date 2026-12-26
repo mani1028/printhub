@@ -8,11 +8,16 @@ export function MobileCounterCard({
 	patch,
 	flash,
 	fail,
+	offlineDemo,
+	onDemoSignIn,
 }: {
 	settings: Settings;
 	patch: (p: Partial<Settings>) => void;
 	flash: (m: string) => void;
 	fail: (e: unknown) => void;
+	/** Offline demo: never load or show the /staff phone link or its QR. */
+	offlineDemo?: boolean;
+	onDemoSignIn?: () => void;
 }) {
 	const [staffUrl, setStaffUrl] = useState("");
 	const [qrDataUrl, setQrDataUrl] = useState("");
@@ -20,6 +25,10 @@ export function MobileCounterCard({
 	const [copied, setCopied] = useState(false);
 
 	useEffect(() => {
+		if (offlineDemo) {
+			setStaffUrl("");
+			return;
+		}
 		let active = true;
 		const load = async () => {
 			if (!inTauri) {
@@ -45,7 +54,7 @@ export function MobileCounterCard({
 			active = false;
 			if (timer) clearInterval(timer);
 		};
-	}, [settings.publicHostname, settings.serverPort]);
+	}, [settings.publicHostname, settings.serverPort, offlineDemo]);
 
 	useEffect(() => {
 		if (!staffUrl) {
@@ -103,6 +112,34 @@ export function MobileCounterCard({
 			flash("Copy unavailable on this browser.");
 		}
 	};
+
+	if (offlineDemo) {
+		return (
+			<section className="card mobile-counter-card">
+				<div className="mobile-counter-head">
+					<div className="mobile-counter-heading">
+						<h2 className="card-title">Control from your phone</h2>
+						<p className="small muted mobile-counter-steps">
+							Open your print queue on a phone or tablet to mark jobs Paid or Done
+							while away from this PC.
+						</p>
+					</div>
+				</div>
+				<div className="demo-lock-notice" role="note">
+					<span className="demo-lock-notice-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+							<rect x="4" y="10.5" width="16" height="10" rx="2.5" />
+							<path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
+						</svg>
+					</span>
+					<p>Sign in free to link extra computers, set up your Mobile Counter (/staff), or activate your shop QR.</p>
+					<button type="button" className="btn small secondary" onClick={onDemoSignIn}>
+						Sign in
+					</button>
+				</div>
+			</section>
+		);
+	}
 
 	return (
 		<section className="card mobile-counter-card">

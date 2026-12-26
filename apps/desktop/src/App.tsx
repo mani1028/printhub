@@ -97,6 +97,12 @@ import {
 	totalOutstanding,
 } from "./lib/khata";
 
+/** Local-only demo session started by "Try offline demo" on the Sign-In screen. */
+export const OFFLINE_DEMO_EMAIL = "test-mode@local";
+export function isOfflineDemoEmail(email: string | null | undefined): boolean {
+	return (email ?? "").trim().toLowerCase() === OFFLINE_DEMO_EMAIL;
+}
+
 /** Permanent Cloud Bridge customer link (`<API_URL>/b/{slug}`) for printed standees. */
 function permanentBridgeUrl(settings: Settings): string {
 	const base = apiDisplayUrl.replace(/\/$/, "");
@@ -534,6 +540,10 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 	const [email, setEmail] = useState(
 		() => localStorage.getItem(LS.email) ?? "",
 	);
+	const isOfflineDemo = isOfflineDemoEmail(email);
+	const isOfflineDemoRef = useRef(isOfflineDemo);
+	isOfflineDemoRef.current = isOfflineDemo;
+
 	// Admin session from the shared Sign-In screen (kept in sessionStorage by api.ts).
 	const [adminActive, setAdminActive] = useState(() => Boolean(adminSessionToken()));
 	const [authNotice, setAuthNotice] = useState("");
@@ -755,6 +765,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 	useEffect(() => {
 		// offline-after-login: stored profile opens the app
 		const prof = storedProfile();
+		if (prof && isOfflineDemoEmail(localStorage.getItem(LS.email))) return;
 		if (prof) {
 			setAuthed(true);
 			setEmail(prof.identities[0]?.email ?? "");
@@ -1148,7 +1159,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 				void cloud;
 				void local;
 				// Customer QR lives on the VPS Cloud Bridge only; reconnect it if it dropped.
-				if (!isStation && !cloud.running && apiConfigured && accessToken() && settings.receivingEnabled) {
+				if (!isStation && !cloud.running && apiConfigured && accessToken() && settings.receivingEnabled && !isOfflineDemoRef.current) {
 					const next = await startCloudBridge(cloudBridgeArgs(settings));
 					const slug = normalizeReceiveSlug(next.slug);
 					if (slug && slug !== settings.serverToken) patch({ serverToken: slug });
@@ -1371,7 +1382,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 				if (cloud.running) return;
 				const tok = accessToken();
 				// VPS Cloud Bridge only — never fall back to the local Wi-Fi customer server.
-				if (apiConfigured && tok) {
+				if (apiConfigured && tok && !isOfflineDemoRef.current) {
 					const next = asServerStatus(await startCloudBridge(cloudBridgeArgs(settings)));
 					const slug = normalizeReceiveSlug(next.slug);
 					if (slug && slug !== settings.serverToken) {
@@ -1386,7 +1397,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 
 	// 60-second device heartbeat while signed in (plus on window focus / online)
 	useEffect(() => {
-		if (!authed || !apiConfigured || !accessToken()) return;
+		if (!authed || isOfflineDemoEmail(email) || !apiConfigured || !accessToken()) return;
 		let disposed = false;
 		const beat = async () => {
 			if (disposed || !accessToken()) return;
@@ -1493,7 +1504,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 			window.removeEventListener("online", onWake);
 			window.removeEventListener("printhub:shop-beat", onWake);
 		};
-	}, [authed]);
+	}, [authed, email]);
 
 	async function addFiles(
 		files: FileList | File[],
@@ -2198,6 +2209,9 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 	}
 
 	const finishAuth = (em: string) => {
+		// Demo sessions never carry account tokens, so no Cloud Bridge / device calls can run.
+		if (isOfflineDemoEmail(em)) signOutLocal();
+		if (isOfflineDemoEmail(em) && inTauri) void stopCloudBridge().catch(() => {});
 		const prof = storedProfile();
 		if (prof?.shop_name)
 			patch({
@@ -2212,31 +2226,20 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 	const onSignOut = () => {
 		signOutLocal();
 		localStorage.removeItem(LS.auth);
+		localStorage.removeItem(LS.email);
+		setEmail("");
 		setAuthed(false);
 	};
-	if (adminActive)
-		return (
-			<div className="adm-shell">
-				<Suspense fallback={<div className="muted" style={{ padding: 24 }}>Loading Admin Panel…</div>}>
-					<AdminPanel displayUrl={apiDisplayUrl} onSignedOut={onAdminSignedOut} />
-				</Suspense>
-			</div>
-		);
-	if (!authed)
-		return (
-			<Auth
-				onDone={finishAuth}
-				onAdmin={() => {
-					setAuthNotice("");
-					setAdminActive(true);
-				}}
-				patch={patch}
-				initialNotice={authNotice}
-			/>
-		);
-	if (!settings.shopName)
-		return <ShopSetup settings={settings} patch={patch} />;
-
+	/** Leave the offline demo and open the Sign-In screen right away. Local documents stay on this PC. */
+	const exitOfflineDemo = () => {
+		signOutLocal();
+		localStorage.removeItem(LS.auth);
+		localStorage.removeItem(LS.email);
+		if (inTauri) void stopCloudBridge().catch(() => {});
+		setEmail("");
+		setAuthed(false);
+		setPage("home");
+	};
 	const addKhataAccount = useCallback(
 		(input: { name: string; phone?: string; notes?: string }): KhataAccount => {
 			const acc: KhataAccount = {
@@ -2334,6 +2337,28 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 		[activeWorker, stationLabel, setJobs, fail, flash],
 	);
 
+	if (adminActive)
+		return (
+			<div className="adm-shell">
+				<Suspense fallback={<div className="muted" style={{ padding: 24 }}>Loading Admin Panel…</div>}>
+					<AdminPanel displayUrl={apiDisplayUrl} onSignedOut={onAdminSignedOut} />
+				</Suspense>
+			</div>
+		);
+	if (!authed)
+		return (
+			<Auth
+				onDone={finishAuth}
+				onAdmin={() => {
+					setAuthNotice("");
+					setAdminActive(true);
+				}}
+				patch={patch}
+				initialNotice={authNotice}
+			/>
+		);
+	if (!settings.shopName)
+		return <ShopSetup settings={settings} patch={patch} />;
 	const ctx = {
 		khataAccounts,
 		khataEntries,
@@ -2380,6 +2405,8 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 		editingPdf,
 		setEditingPdf,
 		onSignOut,
+		isOfflineDemo,
+		exitOfflineDemo,
 		activeWorker,
 		stationLabel,
 		hubConnState,
@@ -2394,7 +2421,9 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 	);
 	const printDoc = printJob && docs.find((doc) => doc.id === printJob.docId);
 	const navMain = navItems.filter((n) => n.id !== "settings");
-	const userLabel = settings.ownerName || email.split("@")[0] || "User";
+	const userLabel = isOfflineDemo
+		? "Offline demo"
+		: settings.ownerName || email.split("@")[0] || "User";
 
 	const goPage = (p: Page) => {
 		setPage(p);
@@ -2500,7 +2529,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 						</span>
 						<span className="user-chip-text">
 							<strong>{userLabel}</strong>
-							<span>{settings.shopName} · Settings</span>
+							<span>{isOfflineDemo ? "Sign in free to unlock QR" : `${settings.shopName} · Settings`}</span>
 						</span>
 					</button>
 				</div>
@@ -2551,6 +2580,23 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 						</div>
 					</div>
 				)}
+				{isOfflineDemo && (
+					<div className="demo-banner" role="status">
+						<span className="demo-banner-text">
+							<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+								<circle cx="12" cy="12" r="9" />
+								<path d="M12 8h.01" />
+								<path d="M11 12h1v4h1" />
+							</svg>
+							<span>
+								<strong>Offline demo mode</strong> — Local PDF tools and printing are enabled. Sign in free to unlock your shop QR and customer links.
+							</span>
+						</span>
+						<button type="button" className="btn small secondary demo-banner-btn" onClick={exitOfflineDemo}>
+							Sign in free
+						</button>
+					</div>
+				)}
 				{!inTauri && page === "home" && (
 					<div className="browser-hint">
 						Preview mode —{" "}
@@ -2580,7 +2626,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 						<Suggestions
 							shopName={settings.shopName}
 							ownerName={settings.ownerName}
-							email={email}
+							email={isOfflineDemo ? "" : email}
 						/>
 					</Suspense>
 				)}
@@ -2681,6 +2727,10 @@ type Ctx = {
 	editingPdf: boolean;
 	setEditingPdf: (editing: boolean) => void;
 	onSignOut: () => void;
+	/** True while the local "Try offline demo" session (test-mode@local) is active. */
+	isOfflineDemo: boolean;
+	/** Clears the demo session and opens the Sign-In screen. */
+	exitOfflineDemo: () => void;
 	flash: (m: string, action?: ToastAction) => void;
 	fail: (e: unknown) => void;
 	setPage: (p: Page) => void;
@@ -3104,7 +3154,7 @@ function Auth({
 					<h1 className="auth-title">{title}</h1>
 					<p className="auth-subtitle">{subtitle}</p>
 
-					{!apiConfigured && (
+					{!apiConfigured && import.meta.env.DEV && (
 						<p className="notice auth-notice">
 							Add <code>apps/desktop/.env</code> with <code>VITE_API_URL</code>{" "}
 							and restart <code>npm run dev</code>.
@@ -3113,7 +3163,7 @@ function Auth({
 					{apiConfigured && apiOk === false && (
 						<p className="error auth-error" role="alert">
 							Cannot reach server at {apiDisplayUrl}. Check network or use
-							Continue offline below.
+							Try offline demo below.
 						</p>
 					)}
 					{notice && (
@@ -3388,10 +3438,10 @@ function Auth({
 							className="btn outline block auth-offline-btn"
 							onClick={() => onDone("test-mode@local")}
 						>
-							<OfflineGlyph /> Continue offline
+							<OfflineGlyph /> Try offline demo
 						</button>
 						<p className="small muted">
-							Use local printing and PDF tools without signing in.
+							Try local printing and PDF tools without signing in. Sign in free to unlock shop QR &amp; customer links.
 						</p>
 					</div>
 
@@ -3402,35 +3452,129 @@ function Auth({
 			</section>
 
 			<aside className="auth-hero">
-				<div className="auth-hero-scene" aria-hidden>
-					<div className="mock-pdf">PDF</div>
-					<div className="mock-printer">
-						<div className="mock-printer-top" />
-						<div className="mock-printer-body" />
-					</div>
-					<div className="mock-phone">
-						<div className="mock-phone-screen">
-							<div className="mock-qr" />
-							<span className="mock-phone-label">PrintHub</span>
-						</div>
-					</div>
-					<div className="mock-laptop">
-						<div className="mock-laptop-screen">
-							<div className="mock-ui-bar" />
-							<div className="mock-ui-lines">
-								<i />
-								<i />
-								<i />
-							</div>
-						</div>
-						<div className="mock-laptop-base" />
-					</div>
-				</div>
+				<AuthFlowScene />
 				<h2 className="auth-hero-title">Print smarter.</h2>
 				<p className="auth-hero-text">
 					Receive files, prepare documents and print from one place.
 				</p>
+				<ol className="flow-steps" aria-hidden>
+					<li className="flow-step flow-step-1"><b>1</b> Scan QR</li>
+					<li className="flow-step-sep">→</li>
+					<li className="flow-step flow-step-2"><b>2</b> Receive on PC</li>
+					<li className="flow-step-sep">→</li>
+					<li className="flow-step flow-step-3"><b>3</b> Print</li>
+				</ol>
 			</aside>
+		</div>
+	);
+}
+
+function AuthFlowScene() {
+	const qrCells: [number, number][] = [
+		[3, 0], [4, 1], [3, 2], [0, 3], [2, 3], [4, 3], [6, 3],
+		[1, 4], [3, 4], [5, 4], [0, 5], [2, 5], [4, 5], [6, 5],
+		[3, 6], [5, 6], [4, 7], [6, 7],
+	];
+	return (
+		<div className="auth-hero-scene flow-scene" aria-hidden>
+			<svg className="flow-links" viewBox="0 0 520 300" fill="none">
+				<path className="flow-link flow-link-a" d="M104 118 C 140 62, 176 62, 206 104" />
+				<path className="flow-link flow-link-b" d="M318 104 C 348 62, 384 62, 414 112" />
+				<circle className="flow-dot flow-dot-a1" r="3.5" />
+				<circle className="flow-dot flow-dot-a2" r="3.5" />
+				<circle className="flow-dot flow-dot-b1" r="3.5" />
+				<circle className="flow-dot flow-dot-b2" r="3.5" />
+			</svg>
+
+			{/* 1. Phone scans the shop QR */}
+			<div className="flow-phone">
+				<div className="flow-phone-screen">
+					<span className="flow-phone-notch" />
+					<div className="flow-qr">
+						<svg viewBox="0 0 29 29" shapeRendering="crispEdges">
+							<rect width="29" height="29" fill="#fff" />
+							{[[1, 1], [21, 1], [1, 21]].map(([x, y]) => (
+								<g key={`${x}-${y}`} transform={`translate(${x} ${y})`}>
+									<rect width="7" height="7" fill="#1e1b4b" />
+									<rect x="1" y="1" width="5" height="5" fill="#fff" />
+									<rect x="2" y="2" width="3" height="3" fill="#1e1b4b" />
+								</g>
+							))}
+							{qrCells.map(([x, y]) => (
+								<rect key={`${x}-${y}`} x={10 + x * 1.0} y={10 + y * 1.0} width="1" height="1" fill="#1e1b4b" />
+							))}
+							{[[10, 1], [12, 2], [14, 1], [16, 3], [18, 2], [11, 4], [15, 5], [18, 6], [10, 7], [13, 7], [17, 7],
+								[1, 10], [3, 11], [5, 10], [7, 12], [2, 13], [6, 14], [1, 16], [4, 17], [7, 16], [3, 18],
+								[20, 10], [22, 11], [25, 10], [27, 12], [21, 13], [24, 14], [26, 15], [20, 16], [23, 17], [27, 17],
+								[10, 20], [12, 21], [14, 20], [11, 23], [15, 22], [13, 25], [16, 26], [10, 27], [17, 24],
+								[20, 20], [22, 22], [25, 21], [27, 23], [21, 25], [24, 26], [26, 27], [23, 24]].map(([x, y]) => (
+								<rect key={`o${x}-${y}`} x={x} y={y} width="1" height="1" fill="#1e1b4b" />
+							))}
+						</svg>
+						<span className="flow-laser" />
+						<span className="flow-ripple" />
+					</div>
+					<span className="flow-phone-label">PrintHub</span>
+				</div>
+			</div>
+			<span className="flow-caption flow-caption-phone">Scan QR</span>
+
+			{/* PDF badge travelling from phone to laptop */}
+			<div className="flow-pdf">
+				<svg viewBox="0 0 16 16" width="11" height="11">
+					<path d="M4 1.5h5.2L12.5 5v9.5H4z" fill="#fff" stroke="#dc2626" strokeWidth="1.2" strokeLinejoin="round" />
+					<path d="M9 1.8V5h3.2" fill="none" stroke="#dc2626" strokeWidth="1.2" strokeLinejoin="round" />
+				</svg>
+				<span>PDF</span>
+			</div>
+
+			{/* 2. PrintHub Desk laptop receives the file */}
+			<div className="flow-laptop">
+				<div className="flow-laptop-lid">
+					<div className="flow-laptop-screen">
+						<div className="flow-laptop-bar">
+							<i /><i /><i />
+							<span>PrintHub Desk</span>
+						</div>
+						<div className="flow-row flow-row-idle">
+							<span className="flow-row-ico" />
+							<span className="flow-row-lines"><i /><i /></span>
+							<span className="flow-row-done">✓</span>
+						</div>
+						<div className="flow-row flow-row-active">
+							<span className="flow-row-ico pdf" />
+							<span className="flow-row-text">
+								<span className="flow-row-name">notes.pdf</span>
+								<span className="flow-row-status">Printing</span>
+								<span className="flow-progress"><i /></span>
+							</span>
+						</div>
+					</div>
+				</div>
+				<div className="flow-laptop-base" />
+			</div>
+
+			{/* 3. Printer prints and slides out the page */}
+			<div className="flow-printer">
+				<div className="flow-printer-top" />
+				<div className="flow-sheet-clip">
+					<div className="flow-sheet">
+						<i className="t" />
+						<i />
+						<i />
+						<i className="s" />
+						<i />
+						<i className="s" />
+						<span className="flow-printed">✓ Printed</span>
+					</div>
+				</div>
+				<div className="flow-printer-body">
+					<span className="flow-printer-panel" />
+					<span className="flow-led" />
+					<span className="flow-slot" />
+				</div>
+			</div>
+			<span className="flow-caption flow-caption-printer">Printer</span>
 		</div>
 	);
 }
@@ -3732,11 +3876,15 @@ function useCustomerQr(c: Ctx) {
 		};
 	}, []);
 	useEffect(() => {
+		if (c.isOfflineDemo) {
+			setQr("");
+			return;
+		}
 		if (srv?.url)
 			QRCode.toDataURL(srv.url, { width: 240, margin: 1 })
 				.then(setQr)
 				.catch(() => {});
-	}, [srv?.url]);
+	}, [srv?.url, c.isOfflineDemo]);
 
 	async function startReceiving(settings: Settings) {
 		if (settings.shopRole === "station") {
@@ -3747,7 +3895,7 @@ function useCustomerQr(c: Ctx) {
 		if (!apiConfigured) {
 			throw new Error("PrintHub VPS is not configured (VITE_API_URL). Set it to show your customer QR.");
 		}
-		if (!accessToken()) {
+		if (!accessToken() || c.isOfflineDemo) {
 			throw new Error("Sign in to connect your PrintHub VPS customer QR.");
 		}
 		const next = asServerStatus(await startCloudBridge(cloudBridgeArgs(settings)));
@@ -4182,6 +4330,70 @@ function QrBrandingForm({
 	);
 }
 
+/** Offline demo: sign-in gate shown wherever shop QR codes / customer links would appear. */
+function OfflineDemoQrGate({
+	c,
+	compact,
+	title = "Unlock QR printing & customer links",
+}: {
+	c: Ctx;
+	compact?: boolean;
+	title?: string;
+}) {
+	const titleId = useId();
+	return (
+		<div className={"demo-qr-gate" + (compact ? " demo-qr-gate--compact" : "")} role="region" aria-labelledby={titleId}>
+			<span className="demo-qr-gate-icon" aria-hidden="true">
+				<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+					<rect x="4" y="10.5" width="16" height="10" rx="2.5" />
+					<path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
+				</svg>
+			</span>
+			<h2 id={titleId} className="demo-qr-gate-title">{title}</h2>
+			<p className="demo-qr-gate-text">
+				Shop QR codes, customer upload links, and counter standees require a free PrintHub account so every shop gets its own permanent, private link.
+			</p>
+			<ul className="demo-qr-gate-list">
+				<li>Permanent shop QR &amp; customer upload page</li>
+				<li>Printable A4/A5 counter standee</li>
+				<li>Mobile Counter <code>/staff</code> &amp; TV Queue links</li>
+			</ul>
+			<div className="demo-qr-gate-actions">
+				<button type="button" className="btn" onClick={c.exitOfflineDemo}>
+					Sign in / Create free account
+				</button>
+				<button type="button" className="btn secondary" onClick={() => c.setPage("pdf")}>
+					Try PDF tools instead
+				</button>
+			</div>
+		</div>
+	);
+}
+
+/** Offline demo: small inline lock notice for Shop computers, Mobile Counter and Staff phone links. */
+function OfflineDemoLockNotice({
+	onSignIn,
+	text = "Sign in free to link extra computers, set up your Mobile Counter (/staff), or activate your shop QR.",
+}: {
+	onSignIn: () => void;
+	text?: string;
+}) {
+	return (
+		<div className="demo-lock-notice" role="note">
+			<span className="demo-lock-notice-icon" aria-hidden="true">
+				<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+					<rect x="4" y="10.5" width="16" height="10" rx="2.5" />
+					<path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
+				</svg>
+			</span>
+			<p>{text}</p>
+			<button type="button" className="btn small secondary" onClick={onSignIn}>
+				Sign in
+			</button>
+		</div>
+	);
+}
+
 function ReceiveQrPanel({
 	c,
 	onOpenWorkspace,
@@ -4578,6 +4790,20 @@ function HomePage({ c }: { c: Ctx }) {
 					<p className="home-sub">Manage and track your print requests</p>
 				</div>
 				<div className="home-header-actions">
+					{c.isOfflineDemo ? (
+						<button
+							type="button"
+							className="status-pill demo-qr-locked-pill"
+							title="Shop QR codes need a free PrintHub account"
+							onClick={() => c.setPage("transfer")}
+						>
+							<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+								<rect x="4" y="10.5" width="16" height="10" rx="2.5" />
+								<path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
+							</svg>
+							<span>Customer QR · Sign in to unlock</span>
+						</button>
+					) : (
 					<div className="status-pill">
 						<span
 							className={qrOnline ? "online" : undefined}
@@ -4592,6 +4818,7 @@ function HomePage({ c }: { c: Ctx }) {
 							onChange={() => void toggle()}
 						/>
 					</div>
+					)}
 					{feeOn && (
 						<div className="status-pill auto-paid-pill" title="Rush hour: marks the bill Paid (Cash) as soon as a request is printed">
 							<span
@@ -4624,7 +4851,7 @@ function HomePage({ c }: { c: Ctx }) {
 						Queue display
 					</button>
 					)}
-					{qrOnline && qr && (
+					{!c.isOfflineDemo && qrOnline && qr && (
 						<button
 							type="button"
 							className="btn secondary"
@@ -4684,12 +4911,14 @@ function HomePage({ c }: { c: Ctx }) {
 						appDark={Boolean(c.settings.darkMode)}
 						serverPort={c.settings.serverPort || 8791}
 						config={c.settings.queueDisplay}
+						offlineDemo={c.isOfflineDemo}
+						onDemoSignIn={c.exitOfflineDemo}
 						onClose={() => setQueueDisplayOpen(false)}
 					/>
 				</Suspense>
 			)}
 
-			{standeeOpen && (
+			{standeeOpen && !c.isOfflineDemo && (
 				<Suspense fallback={null}>
 					<StandeeGeneratorModal
 						open
@@ -4703,7 +4932,7 @@ function HomePage({ c }: { c: Ctx }) {
 				</Suspense>
 			)}
 
-			{qrOnline && qr && (
+			{!c.isOfflineDemo && qrOnline && qr && (
 				<Modal
 					open={qrView !== null}
 					title={qrView === "settings" ? "QR settings" : "Customer QR"}
@@ -4862,8 +5091,9 @@ function HomePage({ c }: { c: Ctx }) {
 						{tab === "Waiting" && (
 							<>
 								<p className="muted small">
-									Drop a PDF or image here, add from this PC, or let customers
-									scan your shop QR.
+									{c.isOfflineDemo
+										? "Drop a PDF or image here, or add one from this PC."
+										: "Drop a PDF or image here, add from this PC, or let customers scan your shop QR."}
 								</p>
 								<div className="home-empty-actions">
 									<button
@@ -5379,6 +5609,15 @@ function TransferPage({ c }: { c: Ctx }) {
 	const [pair, setPair] = useState<DevicePairing | null>(null);
 	const [pairing, setPairing] = useState(false);
 	const [expired, setExpired] = useState<SessionExpiredError | null>(null);
+	if (c.isOfflineDemo) {
+		return (
+			<Head title="Transfer" sub="Customer uploads and computer pairing codes.">
+				<div className="card transfer-card demo-transfer-gate-card">
+					<OfflineDemoQrGate c={c} />
+				</div>
+			</Head>
+		);
+	}
 	return (
 		<Head title="Transfer" sub="Customer uploads and computer pairing codes.">
 			<div className="grid two transfer-grid">
@@ -5490,6 +5729,8 @@ function DevicesPage(c: Ctx) {
 			<Printers {...c} embedded />
 			<Suspense fallback={<div className="muted" style={{ padding: 12 }}>Loading devices…</div>}>
 			<ShopHubCard
+				offlineDemo={c.isOfflineDemo}
+				onDemoSignIn={c.exitOfflineDemo}
 				settings={c.settings}
 				patch={c.patch}
 				flash={c.flash}
@@ -5506,6 +5747,8 @@ function DevicesPage(c: Ctx) {
 				)}
 			/>
 			<MobileCounterCard
+				offlineDemo={c.isOfflineDemo}
+				onDemoSignIn={c.exitOfflineDemo}
 				settings={c.settings}
 				patch={c.patch}
 				flash={c.flash}
@@ -6065,7 +6308,11 @@ function FilesPage(c: Ctx) {
 	return (
 		<Head
 			title="Files"
-			sub="From customer QR or from this PC. Everything stays on this computer."
+			sub={
+				c.isOfflineDemo
+					? "Files added from this PC. Everything stays on this computer."
+					: "From customer QR or from this PC. Everything stays on this computer."
+			}
 		>
 			<div className="files-page">
 				<section
@@ -6114,7 +6361,7 @@ function FilesPage(c: Ctx) {
 						<div className="files-empty">
 							<div className="files-empty-icon" aria-hidden="true"><FolderOpen size={30} /></div>
 							<strong>No documents yet</strong>
-							<p className="muted small">Drop files above or receive from customer QR on Home.</p>
+							<p className="muted small">{c.isOfflineDemo ? "Drop files above or use Choose files." : "Drop files above or receive from customer QR on Home."}</p>
 							<button type="button" className="btn secondary" onClick={() => input.current?.click()}>Choose files</button>
 						</div>
 					)}
@@ -9442,7 +9689,7 @@ function SettingsPage(c: Ctx) {
 														className={"st-policy-btn" + (active ? " on" : "")}
 														onClick={() => {
 															c.patch({ autoDeletePolicy: opt.id });
-															if (inTauri && s.receivingEnabled && apiConfigured && accessToken() && s.shopRole !== "station") {
+															if (inTauri && s.receivingEnabled && apiConfigured && accessToken() && s.shopRole !== "station" && !c.isOfflineDemo) {
 																void startCloudBridge(cloudBridgeArgs({ ...s, autoDeletePolicy: opt.id })).catch(() => {});
 															}
 														}}
@@ -9586,6 +9833,8 @@ function SettingsPage(c: Ctx) {
 										appDark={Boolean(s.darkMode)}
 										serverPort={s.serverPort || 8791}
 										config={s.queueDisplay}
+										offlineDemo={c.isOfflineDemo}
+										onDemoSignIn={c.exitOfflineDemo}
 										onClose={() => setQueuePreviewOpen(false)}
 									/>
 								</Suspense>
@@ -9596,6 +9845,8 @@ function SettingsPage(c: Ctx) {
 					{tab === "staff" && (
 						<Suspense fallback={<div className="muted" style={{ padding: 12 }}>Loading staff settings…</div>}>
 							<StaffSettingsCard
+								offlineDemo={c.isOfflineDemo}
+								onDemoSignIn={c.exitOfflineDemo}
 								settings={c.settings}
 								patch={c.patch}
 								flash={c.flash}
@@ -9943,18 +10194,18 @@ function SettingsPage(c: Ctx) {
 							<StCard title="Account">
 								<div className="st-account-row">
 									<div className="st-account-text">
-										<p className="st-account-label">Signed in as</p>
-										<p className="st-account-value">{c.email || "local test mode"}</p>
+										<p className="st-account-label">{c.isOfflineDemo ? "Session" : "Signed in as"}</p>
+										<p className="st-account-value">{c.isOfflineDemo ? "Offline demo" : c.email || "local test mode"}</p>
 										<p className="st-hint">
 											Works offline after first login; the server holds your account
 											and linked devices only.
 										</p>
 									</div>
 									<div className="st-btn-row">
-										<button type="button" className="btn secondary" onClick={c.onSignOut}>
-											{c.email ? "Switch account" : "Sign in"}
+										<button type="button" className="btn secondary" onClick={c.isOfflineDemo ? c.exitOfflineDemo : c.onSignOut}>
+											{c.isOfflineDemo ? "Sign in / Create free account" : c.email ? "Switch account" : "Sign in"}
 										</button>
-										{c.email && (
+										{c.email && !c.isOfflineDemo && (
 											<button type="button" className="btn secondary" onClick={c.onSignOut}>
 												Sign out
 											</button>
@@ -9964,7 +10215,7 @@ function SettingsPage(c: Ctx) {
 							</StCard>
 							<StCard title="About Print Hub">
 								<p className="st-about-line">
-									<strong>PrintHub v0.2.0</strong> — free, lightweight, local-first.
+									<strong>PrintHub v{__APP_VERSION__}</strong> — free, lightweight, local-first.
 									Documents and jobs stay on this computer.
 								</p>
 								{c.appConfig.transparency_note && (
@@ -9980,6 +10231,7 @@ function SettingsPage(c: Ctx) {
 									</button>
 								</div>
 							</StCard>
+							{!c.isOfflineDemo && (
 							<StCard
 								title="Danger zone"
 								desc="Deleting your account removes it from the server. Local documents stay on this computer."
@@ -10008,6 +10260,7 @@ function SettingsPage(c: Ctx) {
 									</button>
 								</div>
 							</StCard>
+							)}
 						</>
 					)}
 				</div>

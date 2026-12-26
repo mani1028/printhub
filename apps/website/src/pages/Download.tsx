@@ -7,9 +7,12 @@ function formatDate(iso: string) {
   return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
+function formatSize(bytes: number) {
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
 export function DownloadPage() {
   const release = LATEST_RELEASE;
-  const windows = release.windows as null | { url: string; filename: string };
   return (
     <main>
       <header className="page-hero">
@@ -31,21 +34,17 @@ export function DownloadPage() {
             <a className="btn" href={release.macos.url} download={release.macos.filename}>
               <DownloadIcon size={18} aria-hidden /> Download for macOS (.dmg)
             </a>
-            <p className="dl-file">{release.macos.filename} · v{release.version}</p>
+            <p className="dl-file">{release.macos.filename} · v{release.version} · {formatSize(release.macos.sizeBytes)}</p>
+            <p className="dl-sha" title={release.macos.sha256}>SHA-256: {release.macos.sha256}</p>
           </article>
           <article className="download-card">
             <h2>Windows shop PC</h2>
-            <p>Windows 10 or 11. Uses printers already installed on the computer.</p>
-            {windows ? (
-              <a className="btn" href={windows.url} download={windows.filename}>
-                <DownloadIcon size={18} aria-hidden /> Download for Windows
-              </a>
-            ) : (
-              <>
-                <span className="btn dl-soon" aria-disabled="true">Windows installer coming soon</span>
-                <p className="dl-file">The Windows build is not published yet. The macOS download is available now.</p>
-              </>
-            )}
+            <p>Windows 10 or 11 (64-bit). Uses printers already installed on the computer.</p>
+            <a className="btn" href={release.windows.url} download={release.windows.filename}>
+              <DownloadIcon size={18} aria-hidden /> Download for Windows (.exe)
+            </a>
+            <p className="dl-file">{release.windows.filename} · v{release.version} · {formatSize(release.windows.sizeBytes)}</p>
+            <p className="dl-sha" title={release.windows.sha256}>SHA-256: {release.windows.sha256}</p>
           </article>
         </div>
 

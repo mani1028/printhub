@@ -1472,6 +1472,7 @@ input, select, textarea { font-family: inherit; accent-color: #0b6bff; }
 /* Download page: release version, What's new, honest platform status */
 .dl-version { margin-top: 10px; color: #3d5270; }
 .download-card .dl-file { margin: 10px 0 0; font-size: 13px; color: #5b6f8a; text-align: center; }
+.download-card .dl-sha { margin: 4px 0 0; font-size: 11px; line-height: 1.4; color: #64748b; text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
 .download-card .btn.dl-soon {
   background: #eef3f9;
   color: #526477;

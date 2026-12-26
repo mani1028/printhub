@@ -17,6 +17,9 @@ export type QueueDisplayModalProps = {
 	/** Shop's Token queue display settings (Settings → Shop & General). */
 	config?: Partial<QueueDisplaySettings> | null;
 	onClose: () => void;
+	/** Offline demo: in-app preview only; never show or copy the external /queue TV link. */
+	offlineDemo?: boolean;
+	onDemoSignIn?: () => void;
 };
 
 type Card = {
@@ -214,6 +217,8 @@ export default function QueueDisplayModal({
 	serverPort,
 	config,
 	onClose,
+	offlineDemo,
+	onDemoSignIn,
 }: QueueDisplayModalProps) {
 	const cfg = useMemo(() => normalizeQueueDisplay(config), [config]);
 	const baseTheme: BoardTheme = cfg.theme === "match" ? (appDark ? "dark" : "light") : cfg.theme;
@@ -319,6 +324,10 @@ export default function QueueDisplayModal({
 	};
 
 	const copyLink = async () => {
+		if (offlineDemo) {
+			showToast("Sign in free to share the /queue TV link.", "info");
+			return;
+		}
 		const q = await readLocalQueue(serverPort);
 		setLocal(q);
 		if (!q.running) {
@@ -330,6 +339,7 @@ export default function QueueDisplayModal({
 	};
 
 	const openBrowser = async () => {
+		if (offlineDemo) return;
 		const q = await readLocalQueue(serverPort);
 		setLocal(q);
 		if (!q.running) {
@@ -370,10 +380,25 @@ export default function QueueDisplayModal({
 					<span className="iqd-clock" aria-label="Current time">{clock}</span>
 					<span className="iqd-sep" aria-hidden="true" />
 					<div className="iqd-tools">
+						{!offlineDemo && (
 						<button type="button" className="iqd-icon" onClick={() => void copyLink()} title="Copy TV / tablet link" aria-label="Copy TV / tablet link">
 							{Icon.copy}
 						</button>
-						{local.running && (
+						)}
+						{offlineDemo && onDemoSignIn && (
+							<button
+								type="button"
+								className="iqd-demo-signin"
+								title="Sign in free to share the /queue TV link"
+								onClick={() => {
+									close();
+									onDemoSignIn();
+								}}
+							>
+								Sign in to share on TV
+							</button>
+						)}
+						{!offlineDemo && local.running && (
 							<button type="button" className="iqd-icon" onClick={() => void openBrowser()} title="Open in browser" aria-label="Open in browser">
 								{Icon.external}
 							</button>
