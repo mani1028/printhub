@@ -1,4 +1,13 @@
-import { Download as DownloadIcon, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  CheckCircle2,
+  Cpu,
+  Download as DownloadIcon,
+  Info,
+  Package,
+  ShieldCheck,
+  Sparkles,
+  XCircle,
+} from "lucide-react";
 import { LATEST_RELEASE } from "../content";
 
 function formatDate(iso: string) {
@@ -10,6 +19,59 @@ function formatDate(iso: string) {
 function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
+
+type CompatRow = {
+  os: string;
+  status: "supported" | "unsupported" | "note";
+  statusLabel: string;
+  file: string;
+  notes: string;
+};
+
+const COMPAT_ROWS: readonly CompatRow[] = [
+  {
+    os: "Windows 11 (64-bit & ARM64)",
+    status: "supported",
+    statusLabel: "Supported",
+    file: "PrintHub-0.1.0-windows-x64.exe",
+    notes: "Recommended for all modern PCs. Windows 11 ARM64 runs smoothly via Windows built-in emulation.",
+  },
+  {
+    os: "Windows 10 (64-bit, version 1809+)",
+    status: "supported",
+    statusLabel: "Supported",
+    file: "PrintHub-0.1.0-windows-x64.exe",
+    notes: "Covers most Xerox and print shop PCs. Includes automatic WebView2 check.",
+  },
+  {
+    os: "Windows 10 (32-bit / x86)",
+    status: "supported",
+    statusLabel: "Supported",
+    file: "PrintHub-0.1.0-windows-x86.exe",
+    notes: "Built for older 32-bit counter PCs running Windows 10.",
+  },
+  {
+    os: "Windows 7 / 8 / 8.1",
+    status: "unsupported",
+    statusLabel: "Not supported",
+    file: "—",
+    notes: "Microsoft ended WebView2 runtime support for Windows 7 and 8.1. Upgrade to Windows 10 or 11 recommended.",
+  },
+  {
+    os: "macOS 10.15 Catalina – Sequoia (Apple Silicon M1–M4)",
+    status: "supported",
+    statusLabel: "Supported",
+    file: "PrintHub-0.1.0-macos.dmg",
+    notes: "Native Apple Silicon build. Uses CUPS printers already set up on the Mac.",
+  },
+  {
+    os: "macOS Intel (pre-2020 Macs)",
+    status: "note",
+    statusLabel: "Apple Silicon only",
+    file: "Not yet bundled",
+    notes: "Current .dmg targets Apple Silicon (M1–M4). Older Intel Macs require a dedicated Intel or Universal .dmg build.",
+  },
+];
 
 export function DownloadPage() {
   const release = LATEST_RELEASE;
@@ -27,26 +89,114 @@ export function DownloadPage() {
       </header>
 
       <section className="section">
-        <div className="download-grid">
-          <article className="download-card">
-            <h2>macOS shop PC</h2>
-            <p>Apple Silicon and Intel. Uses CUPS printers already set up on the Mac.</p>
-            <a className="btn" href={release.macos.url} download={release.macos.filename}>
-              <DownloadIcon size={18} aria-hidden /> Download for macOS (.dmg)
-            </a>
-            <p className="dl-file">{release.macos.filename} · v{release.version} · {formatSize(release.macos.sizeBytes)}</p>
-            <p className="dl-sha" title={release.macos.sha256}>SHA-256: {release.macos.sha256}</p>
-          </article>
-          <article className="download-card">
-            <h2>Windows shop PC</h2>
-            <p>Windows 10 or 11 (64-bit). Uses printers already installed on the computer.</p>
+        <div className="download-grid download-grid-3">
+          <article className="download-card download-card-featured">
+            <div className="dl-badges">
+              <span className="dl-badge dl-badge-primary">Recommended</span>
+              <span className="dl-badge">64-bit · x64</span>
+            </div>
+            <h2>Windows 10 &amp; 11 (64-bit)</h2>
+            <p>For 95% of Windows shop PCs (Windows 10 64-bit, Windows 11 64-bit, and Windows 11 ARM64). Uses printers already installed on Windows.</p>
             <a className="btn" href={release.windows.url} download={release.windows.filename}>
-              <DownloadIcon size={18} aria-hidden /> Download for Windows (.exe)
+              <DownloadIcon size={18} aria-hidden /> Windows 64-bit (.exe)
             </a>
             <p className="dl-file">{release.windows.filename} · v{release.version} · {formatSize(release.windows.sizeBytes)}</p>
             <p className="dl-sha" title={release.windows.sha256}>SHA-256: {release.windows.sha256}</p>
           </article>
+
+          <article className="download-card">
+            <div className="dl-badges">
+              <span className="dl-badge">Older PCs</span>
+              <span className="dl-badge">32-bit · x86</span>
+            </div>
+            <h2>Windows 10 (32-bit)</h2>
+            <p>For older Xerox and counter computers running 32-bit Windows 10. Uses printers already installed on Windows.</p>
+            <a className="btn" href={release.windowsX86.url} download={release.windowsX86.filename}>
+              <DownloadIcon size={18} aria-hidden /> Windows 32-bit (.exe)
+            </a>
+            <p className="dl-file">{release.windowsX86.filename} · v{release.version} · {formatSize(release.windowsX86.sizeBytes)}</p>
+            <p className="dl-sha" title={release.windowsX86.sha256}>SHA-256: {release.windowsX86.sha256}</p>
+          </article>
+
+          <article className="download-card">
+            <div className="dl-badges">
+              <span className="dl-badge">macOS 10.15+</span>
+              <span className="dl-badge">Apple Silicon · M1–M4</span>
+            </div>
+            <h2>macOS (Apple Silicon)</h2>
+            <p>For MacBook, iMac, and Mac mini with Apple M1, M2, M3, or M4 chips. Uses CUPS printers already set up on the Mac.</p>
+            <a className="btn" href={release.macos.url} download={release.macos.filename}>
+              <DownloadIcon size={18} aria-hidden /> macOS Apple Silicon (.dmg)
+            </a>
+            <p className="dl-file">{release.macos.filename} · v{release.version} · {formatSize(release.macos.sizeBytes)}</p>
+            <p className="dl-sha" title={release.macos.sha256}>SHA-256: {release.macos.sha256}</p>
+          </article>
         </div>
+
+        <section className="dl-compat-section" aria-labelledby="compat-heading">
+          <div className="dl-compat-header">
+            <h2 id="compat-heading">Supported OS versions &amp; which file to choose</h2>
+            <p>Not sure which installer fits your counter PC? Match your Windows or macOS version in the table below.</p>
+          </div>
+
+          <div className="dl-table-wrap">
+            <table className="dl-compat-table">
+              <thead>
+                <tr>
+                  <th scope="col">Operating system</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Installer file</th>
+                  <th scope="col">Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPAT_ROWS.map((row) => (
+                  <tr key={row.os}>
+                    <td className="dl-compat-os" data-label="Operating system">{row.os}</td>
+                    <td data-label="Status">
+                      <span className={`dl-status dl-status-${row.status}`}>
+                        {row.status === "supported" && <CheckCircle2 size={15} aria-hidden />}
+                        {row.status === "unsupported" && <XCircle size={15} aria-hidden />}
+                        {row.status === "note" && <Info size={15} aria-hidden />}
+                        {row.statusLabel}
+                      </span>
+                    </td>
+                    <td className="dl-compat-file" data-label="Installer file">
+                      {row.file.endsWith(".exe") || row.file.endsWith(".dmg") ? <code>{row.file}</code> : row.file}
+                    </td>
+                    <td className="dl-compat-notes" data-label="Notes">{row.notes}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="dl-helper-grid">
+            <article className="dl-helper-card">
+              <h3><Cpu size={18} aria-hidden /> How to check your PC in 10 seconds</h3>
+              <ul className="dl-helper-list">
+                <li>
+                  <strong>Windows:</strong> Open <em>Settings → System → About</em> and look at <strong>System type</strong> — choose <strong>64-bit (.exe)</strong> for <code>64-bit operating system</code>, or <strong>32-bit (.exe)</strong> for <code>32-bit operating system</code>.
+                </li>
+                <li>
+                  <strong>macOS:</strong> Click the <strong>Apple menu (top-left) → About This Mac</strong> and check <strong>Chip</strong> — <code>Apple M1/M2/M3/M4</code> uses the Apple Silicon <code>.dmg</code> above.
+                </li>
+              </ul>
+            </article>
+
+            <article className="dl-helper-card">
+              <h3><Package size={18} aria-hidden /> What&apos;s inside the installer?</h3>
+              <ul className="dl-helper-list">
+                <li>
+                  <strong>Windows (<code>.exe</code>):</strong> Standard NSIS setup wizard that automatically checks for Microsoft WebView2 Runtime (installing it if needed). Updating keeps all shop settings, printers, Khata, and billing intact with zero data loss.
+                </li>
+                <li>
+                  <strong>macOS (<code>.dmg</code>):</strong> Standard Mac disk image — open it and drag <strong>PrintHub</strong> into your <strong>Applications</strong> folder. Uses your Mac&apos;s existing CUPS printers.
+                </li>
+              </ul>
+            </article>
+          </div>
+        </section>
 
         <article className="plain-block dl-whats-new">
           <h2><Sparkles size={18} aria-hidden /> What&apos;s new in v{release.version}</h2>

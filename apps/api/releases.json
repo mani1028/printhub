@@ -1,11 +1,11 @@
 {
   "version": "0.1.0",
   "released_at": "2026-12-26",
-  "title": "PrintHub v0.1.0 \u2014 New Counter & PDF Tools",
+  "title": "PrintHub v0.1.0 — New Counter & PDF Tools",
   "notes": [
     "Clean scan enhancer: turns dark, shadowed phone photos of documents into crisp white-page A4 prints and saves toner.",
     "Merge & N-up student mode: combine several PDFs or photos into one job and print 2 or 4 pages per A4 sheet.",
-    "ID Card 2-in-1 and Passport Photo Sheet Maker for exact-size copies on A4 or 4\u00d76\" photo sheets.",
+    "ID Card 2-in-1 and Passport Photo Sheet Maker for exact-size copies on A4 or 4×6\" photo sheets.",
     "Token Queue Display, printable counter standees, and the Auto-Delete Privacy Timer.",
     "Regulars / Khata ledger, End-of-Day Shift Closing summary, and 1-Click Local Backup & Restore.",
     "Release update alerts: PrintHub now tells you inside the app when a new version is ready."
@@ -22,6 +22,12 @@
       "filename": "PrintHub-0.1.0-windows-x64.exe",
       "size_bytes": 4633224,
       "sha256": "919263f77b259188430984e6c863bccc9fe0a295376c16a7ed61ad377c7ebf84"
+    },
+    "windows_x86": {
+      "url": "/downloads/PrintHub-0.1.0-windows-x86.exe",
+      "filename": "PrintHub-0.1.0-windows-x86.exe",
+      "size_bytes": 4217505,
+      "sha256": "cf573e75670599ed86e62ffd1f4d0cc44d757cafc490052f27d21188abfb9d0b"
     }
   },
   "download_page_url": "/download",

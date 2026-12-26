@@ -287,6 +287,12 @@ export const LATEST_RELEASE = {
     sizeBytes: 4633224,
     sha256: "919263f77b259188430984e6c863bccc9fe0a295376c16a7ed61ad377c7ebf84",
   },
+  windowsX86: {
+    url: "/downloads/PrintHub-0.1.0-windows-x86.exe",
+    filename: "PrintHub-0.1.0-windows-x86.exe",
+    sizeBytes: 4217505,
+    sha256: "cf573e75670599ed86e62ffd1f4d0cc44d757cafc490052f27d21188abfb9d0b",
+  },
 } as const;
 
 export const STEPS = [

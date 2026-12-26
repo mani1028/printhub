@@ -1494,3 +1494,209 @@ input, select, textarea { font-family: inherit; accent-color: #0b6bff; }
   color: #1f4d36 !important;
 }
 .dl-safe svg { flex: none; margin-top: 2px; color: #167347; }
+
+/* Download page: 3-card grid & OS compatibility guide */
+.download-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+.download-card-featured {
+  border-color: #93b8ef;
+  box-shadow: 0 10px 26px rgba(10, 88, 202, 0.08);
+  background: linear-gradient(180deg, #f8fbff 0%, #ffffff 42%);
+}
+.dl-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.dl-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: #eef4fc;
+  color: #25436e;
+  border: 1px solid #d5e3f5;
+}
+.dl-badge-primary {
+  background: #0a58ca;
+  color: #ffffff;
+  border-color: #0a58ca;
+}
+
+.dl-compat-section {
+  margin-top: 36px;
+  padding: 26px;
+  background: #ffffff;
+  border: 1px solid #d5e3f5;
+  border-radius: 16px;
+}
+.dl-compat-header h2 {
+  margin: 0 0 6px;
+  color: #0a1f44;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+}
+.dl-compat-header p {
+  margin: 0 0 18px;
+  color: #3d5270;
+}
+
+.dl-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #dce7f5;
+  border-radius: 12px;
+}
+.dl-compat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.93rem;
+  text-align: left;
+}
+.dl-compat-table thead th {
+  background: #f4f8fe;
+  color: #0a1f44;
+  font-weight: 700;
+  padding: 12px 14px;
+  border-bottom: 1px solid #dce7f5;
+  white-space: nowrap;
+}
+.dl-compat-table tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid #ebf1fa;
+  color: #3d5270;
+  vertical-align: top;
+  line-height: 1.45;
+}
+.dl-compat-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.dl-compat-os {
+  color: #0a1f44 !important;
+  font-weight: 600;
+}
+.dl-compat-file code,
+.dl-helper-list code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.84em;
+  background: #f1f6fd;
+  color: #0a3570;
+  padding: 2px 6px;
+  border-radius: 6px;
+  word-break: break-word;
+}
+.dl-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.dl-status-supported {
+  background: #e9f9f0;
+  color: #14633c;
+  border: 1px solid #bce8cf;
+}
+.dl-status-unsupported {
+  background: #fdf0f0;
+  color: #a61e22;
+  border: 1px solid #f4c7c9;
+}
+.dl-status-note {
+  background: #fff6e5;
+  color: #8a5300;
+  border: 1px solid #f2d7a7;
+}
+
+.dl-helper-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+.dl-helper-card {
+  padding: 18px 20px;
+  background: #f8fbff;
+  border: 1px solid #dce7f5;
+  border-radius: 12px;
+}
+.dl-helper-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: #0a1f44;
+  font-size: 1.02rem;
+}
+.dl-helper-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  color: #3d5270;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+.dl-helper-list li + li {
+  margin-top: 8px;
+}
+
+@media (max-width: 960px) {
+  .download-grid-3 {
+    grid-template-columns: 1fr;
+  }
+  .dl-helper-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .dl-compat-section {
+    padding: 18px 16px;
+  }
+  .dl-table-wrap {
+    border: none;
+    overflow: visible;
+  }
+  .dl-compat-table,
+  .dl-compat-table tbody,
+  .dl-compat-table tr,
+  .dl-compat-table td {
+    display: block;
+    width: 100%;
+  }
+  .dl-compat-table thead {
+    display: none;
+  }
+  .dl-compat-table tbody tr {
+    border: 1px solid #dce7f5;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    background: #fcfdff;
+  }
+  .dl-compat-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+  .dl-compat-table tbody td {
+    padding: 5px 0;
+    border-bottom: none;
+  }
+  .dl-compat-table tbody td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #5b6f8a;
+    margin-bottom: 2px;
+  }
+}

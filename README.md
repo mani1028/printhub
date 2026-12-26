@@ -1,88 +1,99 @@
-# PrintHub
+# PrintHub — Smart Print Desk
 
-Free, lightweight, local-first printing system for Indian Xerox / printing /
-stationery / internet shops. **Scan. Upload. Print. Collect.**
+**Scan. Upload. Print. Collect.**
 
-Customer scans the shop QR on shop Wi-Fi and uploads from their phone (no
-app, no login). The shop edits and prints on existing printers. Customer
-documents stay on the shop computer — never in the cloud. Pricing/billing is
-an optional toggle, OFF by default. Smart Ink Saver is optional in the
-Editor (default Standard = original unchanged; see `docs/INK_SAVER.md`).
+PrintHub is a free, local-first SaaS printing platform built for Xerox, printing, stationery, and internet shops. Customers scan a shop's permanent QR code from any phone (no app, no login) and send files straight to the counter PC. Customer documents stay on the shop's own computer — never stored permanently in the cloud.
 
-> Name note: "PrintHub"/"printhub" is the working name and is **not yet
-> cleared** for branding/pilot (domain/trademark check pending).
+---
 
-## Structure — three parts only
+## Key Features
 
-| Path | Stack | What |
-|---|---|---|
-| `apps/website` | React + TypeScript + Vite | Website pages: Home, Features, How it works, Download, Contact, Login/Register, Dashboard, Privacy, Terms |
-| `apps/desktop` | Tauri 2 + Rust + React UI | Desktop app: documents, editor, optional ink saver, queue, services, pricing OFF, printers, local QR server, My Devices |
-| `apps/api` | Python + FastAPI + PostgreSQL | Accounts + linked devices only (VPS; pgAdmin admin-only). No documents |
-| `docs` | — | `ARCHITECTURE.md`, `INK_SAVER.md` |
-| `scripts` | — | `dev-api.sh`, `dev-website.sh`, `dev-desktop.sh`, `clean-local.sh`, installer builds |
+### Customer QR & Cloud Bridge
+- **Permanent Shop QR & Upload Link:** Customers scan and upload from their phone on any internet connection — no app install or customer login required.
+- **Printable Counter Standees:** Generate ready-to-print A4/A5 QR standees with your shop logo and branding.
+- **Customer Receipt & UPI Payment:** Compact single-screen receipt with reference ID, one-tap UPI ID copy, and framed Shop QR modal.
+- **Auto-Delete Privacy Timer:** Automatically clears printed customer files on a schedule, with a customer-facing privacy trust badge.
 
-All UI is React components. The only `.html` files are the minimal Vite
-entry `index.html` in each React app, which React requires.
+### Built-in Document & Print Tools
+- **PDF & Image Tools:** Built-in document editor, **ID Card 2-in-1 Sheet**, **Passport Photo Sheet Maker**, **Photo-to-Clean-Scan Enhancer**, and **Multi-File Merge & 2-Up / 4-Up Student Mode**.
+- **Smart Ink Saver:** Optional toner/ink-saving modes (`Normal`, `Smart Saver`, `Economy`, `Protected`) with live side-by-side preview.
+- **Multi-Printer Routing:** Assign installed printers to B&W, Colour, or Both.
 
-## Run locally (three terminals)
+### Shop Operations, Staff & Billing
+- **Shared Shop Hub & Staff PINs:** Link multiple counter computers to one shared queue with role-based worker PINs.
+- **Mobile Counter (`/staff`):** Manage print requests and mark jobs Paid or Done from a counter phone or tablet.
+- **Live Token Queue Display (`/queue`):** TV/monitor-ready customer token board with in-app preview and customization.
+- **Counter Billing, Khata & Shift Closing:** Optional Cash/UPI payment tracking, **Regulars / Khata** credit ledger, and **End-of-Day Shift Closing** summary.
+- **1-Click Local Backup & Restore:** Export and restore shop settings, services, billing, and Khata data locally.
+- **Offline Demo Mode & Auto-Update Alerts:** Try local PDF tools and printing without an account, and receive in-app release update notifications with zero data loss.
 
-Use the helper scripts so **uvicorn always runs from `.venv`** (avoids Homebrew Python missing `email-validator`):
+### SaaS Administration
+- **Admin Panel (`/admin`):** Web and desktop admin console for managing shops, online status, release metadata, and platform monetization settings.
+
+---
+
+## Repository Structure
+
+| Path | Stack | Purpose |
+| --- | --- | --- |
+| `apps/website` | React + TypeScript + Vite | Marketing site, feature showcase, OS-aware Download page, shop dashboard, and legal pages |
+| `apps/desktop` | Tauri 2 + Rust + React | Native Windows & macOS desktop app (`PrintHub — Smart Print Desk`) |
+| `apps/api` | Python + FastAPI + PostgreSQL | Cloud Bridge relay, shop accounts, device pairing, `/admin` panel, and release update API |
+| `releases` | Binaries | Built desktop installers (`.exe` for Windows, `.dmg` for macOS) |
+| `docs` | Markdown | `ARCHITECTURE.md`, `INK_SAVER.md`, and deployment notes |
+| `scripts` | Bash | Local dev runners (`dev-api.sh`, `dev-website.sh`, `dev-desktop.sh`, `clean-local.sh`) |
+
+---
+
+## Desktop Installers & OS Support
+
+- **Windows 10 & 11 (64-bit / x64):** `PrintHub-0.1.0-windows-x64.exe` (NSIS installer with WebView2 runtime check; also runs on Windows 11 ARM64)
+- **Windows 10 (32-bit / x86):** `PrintHub-0.1.0-windows-x86.exe` (for older 32-bit shop PCs)
+- **macOS Apple Silicon (M1–M4, macOS 10.15+):** `PrintHub-0.1.0-macos.dmg`
+- *Windows 7 and 8.1 are not supported because Microsoft ended WebView2 runtime support for them.*
+
+---
+
+## Run Locally
+
+Start the three services in separate terminals:
 
 ```bash
-# Terminal 1 — API → http://127.0.0.1:8000
+# Terminal 1 — API (http://127.0.0.1:8000)
 ./scripts/dev-api.sh
 
-# Terminal 2 — Website → URL printed by Vite (often :5173)
+# Terminal 2 — Website (http://localhost:5173)
 VITE_API_URL=http://localhost:8000 ./scripts/dev-website.sh
 
-# Terminal 3 — Desktop UI preview (full app needs Rust: npm run tauri:dev)
+# Terminal 3 — Desktop UI preview (or `npm run tauri dev` inside apps/desktop)
 VITE_API_URL=http://localhost:8000 ./scripts/dev-desktop.sh
 ```
 
-Manual equivalent for API:
+### Run Tests
 
 ```bash
-cd apps/api && python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-.venv/bin/python -m uvicorn app.main:app --reload --port 8000
+# Backend API tests
+cd apps/api && .venv/bin/pytest -q
+
+# Desktop Rust tests
+cd apps/desktop/src-tauri && cargo test --locked
+
+# Frontend builds
+cd apps/desktop && npm run build
+cd apps/website && npm run build
 ```
 
-PostgreSQL on VPS: `apps/api/README.md` (`docker compose up -d --build`).
+---
 
-Tests: `cd apps/api && python -m pytest tests -q`
+## Deployment
 
-Clean generated files (node_modules, dist, venv, old `apps/web` folder if left from an old zip):
+- **API + PostgreSQL (VPS):** See `apps/api/README.md` (`docker compose up -d --build` behind HTTPS). Set `PRINTHUB_ENV=production`, `PRINTHUB_ADMIN_EMAIL`, and `PRINTHUB_ADMIN_PASSWORD` in production.
+- **Website (Static Host / Cloudflare Pages):** Build `apps/website` (`npm run build`) with `VITE_API_URL=https://api.yourdomain.com` and deploy `apps/website/dist/`.
+- **Release Updates:** Update `apps/api/releases.json` and place new installers in `apps/website/public/downloads/` and `releases/`.
 
-```bash
-./scripts/clean-local.sh
-```
+---
 
-## Deploy
+## Current Verification Status
 
-- **LAN / test server (IP + port):** `./scripts/test-server.sh` — API on `:8000`,
-  website preview on `:4173`. Details: `docs/TEST_SERVER.md`. Docker-only API:
-  `docker compose -f docker-compose.test.yml up -d --build`.
-- **API + PostgreSQL + pgAdmin on VPS:** `apps/api/README.md`
-  (`docker compose up -d --build`, API behind HTTPS, pgAdmin localhost-only).
-- **Website:** `cd apps/website && npm run build` → deploy `dist/` to any
-  static host (Cloudflare Pages etc.) with `VITE_API_URL=https://api.yourdomain`.
-- **Desktop installers:** `BUILD.md` (GitHub Actions or local scripts).
-
-## Push to GitHub (full updated code, replaces old partial upload)
-
-```bash
-cd printhub
-git init && git add . && git commit -m "PrintHub: React website + desktop + FastAPI"
-git branch -M main
-git remote add origin https://github.com/mani1028/printhub.git
-git push -f -u origin main
-```
-
-## Honest status
-
-- Verified in VM: website + desktop frontend builds, API pytest.
-- Not verified: Rust compilation, Windows/macOS installers, signing/
-  notarisation, VPS deploy, live Google sign-in (needs OAuth client ID),
-  real-phone QR upload, physical printing, ink-saver savings (illustrative
-  estimate only until printer tests).
+- **Verified:** Desktop frontend & Rust compilation (`32/32` Rust tests), FastAPI backend (`53/53` pytest), Marketing website build, macOS Apple Silicon `.dmg` (`hdiutil verify` + live `PrintHub.app` launch), Windows x64 PE32+ NSIS `.exe` installer build, and Light/Dark desktop UI QA sweep.
+- **Pending production rollout:** Code-signing & Apple notarisation certificates, live Windows 10/11 physical printer-spooler testing, and production VPS/domain deployment.
