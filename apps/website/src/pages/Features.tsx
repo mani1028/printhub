@@ -46,7 +46,7 @@ export function Features({ config }: { config?: AppRemoteConfig }) {
           <p className="mk-eyebrow"><span aria-hidden /> Features</p>
           <h1>Every tool your print counter needs</h1>
           <p className="mk-lead">
-            Ten feature areas, from a permanent customer QR to Khata, shift closing, and all-day reliability.
+            {FEATURE_GROUPS.length} feature areas, from a permanent customer QR to document templates, GST invoices, owner reports, and all-day reliability.
             100% free, with customer files kept on your shop computer.
           </p>
           <div className="mk-actions mk-center-actions">
@@ -89,6 +89,11 @@ export function Features({ config }: { config?: AppRemoteConfig }) {
                   <h2 id={`${chapter.id}-title`}>{chapter.title}</h2>
                   <p>{chapter.lead}</p>
                 </header>
+                {chapter.id === "chapter-templates" && (
+                  <p className="mk-center mk-chapter-link">
+                    <Link to="/templates" className="mk-textlink">Browse free document templates <ArrowRight size={15} aria-hidden /></Link>
+                  </p>
+                )}
                 <div className="mk-fgrid">
                   {groups.map(({ id, icon: Icon, title, summary, points, isNew }, gi) => {
                     const wide = odd && gi === groups.length - 1;

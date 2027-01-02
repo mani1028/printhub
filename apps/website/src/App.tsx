@@ -1,6 +1,6 @@
 import { Menu, X } from "lucide-react";
 import { Suspense, lazy, useEffect, useState } from "react";
-import { TITLES } from "./content";
+import { META_DESCRIPTIONS, TITLES } from "./content";
 import { Link } from "./Link";
 import { AdSlot } from "./components/AdSlot";
 import {
@@ -266,6 +266,9 @@ export default function App() {
     } else {
       document.title = TITLES[path] ?? "Page not found — PrintHub";
     }
+    const desc = path.startsWith("/help/") ? META_DESCRIPTIONS["/help"] : (META_DESCRIPTIONS[path] ?? META_DESCRIPTIONS["/"]);
+    const metaDesc = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (metaDesc) metaDesc.content = desc;
   }, [path]);
 
   return (

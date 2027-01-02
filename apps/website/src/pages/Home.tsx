@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { HeroField } from "../HeroField";
 import { Link } from "../Link";
-import { FAQ, HOME_FEATURES, STEPS } from "../content";
+import { FAQ, FEATURE_GROUPS, HOME_FEATURES, STEPS } from "../content";
 import { AdSlot } from "../components/AdSlot";
 import type { AppRemoteConfig } from "../lib/api";
 
@@ -92,6 +92,22 @@ export function Home({ config }: { config?: AppRemoteConfig }) {
       </section>
 
       <div className="mk">
+        <section className="mk-new-templates" aria-labelledby="new-templates-title">
+          <div className="mk-container mk-new-templates-in">
+            <div className="mk-new-templates-copy">
+              <p className="mk-kicker">New: free document templates</p>
+              <h2 id="new-templates-title">Fill in and print 52 ready-made documents</h2>
+              <p>Resumes, affidavits, rent agreements, police complaints, and letters. Selected templates are available in Hindi and Telugu, and what you type stays in the browser unless you send the document to a shop.</p>
+              <Link to="/templates" className="mk-btn mk-btn-primary">Browse free templates <ArrowRight size={17} aria-hidden /></Link>
+            </div>
+            <Link to="/templates" className="mk-new-templates-pics" aria-label="See free document templates">
+              <img src="/template-thumbs/resume-fresher.webp" alt="" width={300} height={424} loading="lazy" decoding="async" />
+              <img src="/template-thumbs/rent-agreement-11-months.webp" alt="" width={300} height={424} loading="lazy" decoding="async" />
+              <img src="/template-thumbs/affidavit-self-declaration.webp" alt="" width={300} height={424} loading="lazy" decoding="async" />
+            </Link>
+          </div>
+        </section>
+
         <section className="mk-section mk-showcase" id="features" aria-labelledby="features-title">
           <div className="mk-container">
             <div className="mk-head">
@@ -115,7 +131,7 @@ export function Home({ config }: { config?: AppRemoteConfig }) {
               ))}
             </div>
             <p className="mk-center mk-showcase-more">
-              <Link to="/features" className="mk-textlink">Explore all 10 feature areas <ArrowRight size={15} aria-hidden /></Link>
+              <Link to="/features" className="mk-textlink">Explore all {FEATURE_GROUPS.length} feature areas <ArrowRight size={15} aria-hidden /></Link>
             </p>
           </div>
         </section>

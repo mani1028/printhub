@@ -5,7 +5,7 @@ declare const __APP_VERSION__: string | undefined;
 
 /** App version from package.json (injected by Vite). */
 export const APP_VERSION: string =
-	typeof __APP_VERSION__ === "string" && __APP_VERSION__ ? __APP_VERSION__ : "0.1.0";
+	typeof __APP_VERSION__ === "string" && __APP_VERSION__ ? __APP_VERSION__ : "0.2.0";
 
 export type UpdateCheckResult = {
 	status: "up-to-date" | "available" | "unconfigured" | "error";

@@ -1,15 +1,26 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  BellRing,
+  BookOpen,
+  ChartColumn,
   Droplets,
+  FileText,
   IdCard,
   IndianRupee,
+  Languages,
   LayoutGrid,
   MonitorSmartphone,
   NotebookTabs,
+  PackageCheck,
   Printer,
   QrCode,
+  Receipt,
+  ScrollText,
   ShieldCheck,
+  Stamp,
+  Store,
   Tv,
+  Users,
 } from "lucide-react";
 
 export type FeatureGroup = {
@@ -166,6 +177,162 @@ export const FEATURE_GROUPS: readonly FeatureGroup[] = [
     ],
     nav: "Reliability",
   },
+  {
+    id: "templates",
+    icon: FileText,
+    title: "52 Free Document Templates",
+    summary:
+      "Ready-made formats your customers and staff can fill in, preview, and download as a PDF. Typed details stay in the browser unless the document is sent to a shop.",
+    points: [
+      "Popular right now, category lists, and search that understands everyday Hindi words",
+      "A sample thumbnail on every card and “See a sample” on each template",
+      "Forms start empty; samples are used only when chosen",
+    ],
+    nav: "Templates",
+    isNew: true,
+  },
+  {
+    id: "official",
+    icon: ScrollText,
+    title: "Police Complaints, Passport Annexures & Affidavits",
+    summary:
+      "Police complaints for common situations, passport annexures, and affidavits, with official sources cited where a prescribed format exists.",
+    points: [
+      "10 types of police complaint, plus a guide to choosing the right one",
+      "Passport annexures with links to the official Passport Seva formats",
+      "Affidavits, rent agreement, receipts, letters, resumes, and biodata",
+    ],
+    nav: "Official formats",
+    isNew: true,
+  },
+  {
+    id: "paper",
+    icon: Stamp,
+    title: "Paper & Notary Badges and Stamp Paper Layout",
+    summary:
+      "Each template shows whether to use plain paper, stamp paper, or a notary, and what to do after printing.",
+    points: [
+      "Coloured badges on cards and template pages, with a “Plain paper only” filter",
+      "Optional stamp paper layout on A4 or Legal size, with an adjustable gap for the stamp",
+      "The same layout in the preview, downloaded PDF, and printouts",
+    ],
+    nav: "Stamp paper",
+    isNew: true,
+  },
+  {
+    id: "local-templates",
+    icon: Languages,
+    title: "Hindi & Telugu Templates, Optional Photo & Signature",
+    summary:
+      "Selected templates can be filled in English, Hindi, or Telugu.",
+    points: [
+      "Switch between English, हिन्दी, and తెలుగు where a translation is available",
+      "Add a photo or signature only if the document needs one",
+      "Photos and signatures stay on the device unless included in a PDF sent to a shop",
+      "Shop counter mode with larger fields, Print now, and Clear for next customer",
+    ],
+    nav: "Hindi & Telugu",
+    isNew: true,
+  },
+  {
+    id: "customer",
+    icon: BellRing,
+    title: "Ready to Collect Alerts & Print Again",
+    summary:
+      "Let customers know the moment their print is ready, and make repeat jobs quick.",
+    points: [
+      "Send a finished template straight to the shop from its page",
+      "Ready to collect alert shows the token, plays a chime, and can show a browser notification",
+      "Print again from history sends the same job back to the shop",
+    ],
+    nav: "Ready alerts & reprints",
+    isNew: true,
+  },
+  {
+    id: "public-shop",
+    icon: Store,
+    title: "Public Shop Page (Opt-in)",
+    summary:
+      "Publish a page for your shop when you want to. It is off by default, and only the details you choose are shown.",
+    points: [
+      "Show services, prices, and shop timings",
+      "Download a QR poster that opens your page",
+      "Share the page on WhatsApp",
+    ],
+    nav: "Public shop page",
+    isNew: true,
+  },
+  {
+    id: "gst",
+    icon: Receipt,
+    title: "GST Tax Invoices",
+    summary:
+      "Create B2B and B2C tax invoices with automatic tax calculation.",
+    points: [
+      "GSTIN format and checksum check",
+      "Automatic CGST + SGST or IGST split",
+      "Sequential invoice numbering for each financial year",
+      "Print on 80mm thermal paper or A4",
+    ],
+    nav: "GST invoices",
+    isNew: true,
+  },
+  {
+    id: "typing-pickup",
+    icon: PackageCheck,
+    title: "Typing / DTP Charges & Pending Pickups",
+    summary:
+      "Bill for typing work and keep track of jobs that are ready but not collected.",
+    points: [
+      "Typing / DTP charges per page or as a flat rate per job",
+      "Pending pickups list, oldest first",
+      "WhatsApp pickup reminders that you review before sending",
+    ],
+    nav: "Typing & pickups",
+    isNew: true,
+  },
+  {
+    id: "referral",
+    icon: Users,
+    title: "Refer a Shop & Founding Partner Badge",
+    summary:
+      "Share your invite link with other print shops.",
+    points: [
+      "Your own referral code and invite link",
+      "See how many shops you have referred",
+      "Refer 3 shops to unlock the Founding Partner badge",
+    ],
+    nav: "Refer a shop",
+    isNew: true,
+  },
+  {
+    id: "owner-reports",
+    icon: ChartColumn,
+    title: "Owner Reports",
+    summary:
+      "See where your earnings come from and when your shop is busiest.",
+    points: [
+      "Earnings by service",
+      "Cash, UPI, and Khata payment breakdown",
+      "Busiest hours",
+      "Export to CSV or print an A4 summary",
+    ],
+    nav: "Owner reports",
+    isNew: true,
+  },
+  {
+    id: "help",
+    icon: BookOpen,
+    title: "Help Center & What’s New",
+    summary:
+      "Step-by-step guides for shop owners and a list of what changed in each release.",
+    points: [
+      "Help Center at /help",
+      "Release notes at /whats-new",
+    ],
+    nav: "Help & updates",
+    isNew: true,
+  },
 ];
 
 
@@ -190,28 +357,28 @@ export const HOME_FEATURES: readonly HomeFeature[] = [
     icon: IdCard,
     title: "Shop-Ready PDF & Photo Tools",
     text: "Finish common walk-in jobs at exact real-world sizes, right inside PrintHub's PDF tools.",
-    points: ["Clean scan enhancer for phone photos", "ID Card 2-in-1 & passport photo sheets", "Smart Ink Saver modes"],
+    points: ["Clean scan enhancer, ID Card 2-in-1 & passport photo sheets", "52 free document templates, including Hindi & Telugu", "Smart Ink Saver modes"],
     chip: "2-Up / 4-Up · Saves 67% paper",
   },
   {
     icon: Tv,
     title: "Counter Queue, Standees & Privacy",
     text: "Help customers find your counter, follow their token, and trust you with their files.",
-    points: ["Live Token Queue Display for TVs & tablets", "Printable A4 / A5 QR standee posters"],
+    points: ["Live Token Queue Display for TVs & tablets", "Ready to collect alerts & Print again", "Opt-in public shop page with QR poster"],
     chip: "Auto-delete 1h / 6h / EOD",
   },
   {
     icon: IndianRupee,
     title: "UPI Billing, Khata & Shift Closing",
     text: "Track every payment at the counter and close the day with one clear summary.",
-    points: ["One-click UPI / Cash tracking", "Regulars / Khata ledger & statements"],
+    points: ["One-click UPI / Cash tracking", "Regulars / Khata ledger & statements", "GST tax invoices & Typing / DTP charges"],
     chip: "Z-report · CSV / PDF export",
   },
   {
     icon: Printer,
     title: "Multi-Printer Routing & Shared Shop Hub",
     text: "Share rush-hour work across printers and run one shop across several counter PCs.",
-    points: ["Auto-route B&W, colour, and photo jobs", "Link multiple counter PCs"],
+    points: ["Auto-route B&W, colour, and photo jobs", "Link multiple counter PCs", "Owner reports & Refer a shop"],
     chip: "Mobile Counter at /staff",
   },
   {
@@ -223,7 +390,7 @@ export const HOME_FEATURES: readonly HomeFeature[] = [
   },
 ];
 
-/** Four chapters that group the 10 feature areas on the /features page. */
+/** Chapters that group the feature areas on the /features page. */
 export type FeatureChapter = {
   id: string;
   nav: string;
@@ -261,39 +428,87 @@ export const FEATURE_CHAPTERS: readonly FeatureChapter[] = [
     lead: "Run several shop computers together and keep PrintHub running all day.",
     groups: ["hub", "reliability"],
   },
+  {
+    id: "chapter-templates",
+    nav: "Templates & Documents",
+    title: "Templates & Documents",
+    lead: "Offer ready-made documents that customers and staff can fill in and print.",
+    groups: ["templates", "official", "paper", "local-templates"],
+  },
+  {
+    id: "chapter-customer",
+    nav: "Customer Experience",
+    title: "Customer Experience",
+    lead: "Keep customers informed and give your shop a page they can share.",
+    groups: ["customer", "public-shop"],
+  },
+  {
+    id: "chapter-billing",
+    nav: "Billing & GST",
+    title: "Billing & GST",
+    lead: "Issue tax invoices, charge for typing, and remind customers about collections.",
+    groups: ["gst", "typing-pickup"],
+  },
+  {
+    id: "chapter-growth",
+    nav: "Growth & Reports",
+    title: "Growth & Reports",
+    lead: "Grow your shop, understand your earnings, and find help when you need it.",
+    groups: ["referral", "owner-reports", "help"],
+  },
 ];
 
 /** Single source of truth for the Download page (keep in sync with apps/api/releases.json). */
 export const LATEST_RELEASE = {
-  version: "0.1.0",
-  releasedAt: "2026-12-26",
+  version: "0.2.0",
+  releasedAt: "2027-01-02",
   highlights: [
-    "Clean scan enhancer for dark, shadowed phone photos of documents",
-    "Merge & N-up student mode: combine PDFs or images, 2 or 4 pages per A4 sheet",
-    "ID Card 2-in-1 and Passport Photo Sheet Maker",
-    "Token Queue Display, counter standees, and Auto-Delete Privacy Timer",
-    "Regulars / Khata, Shift closing summary, and 1-Click Local Backup & Restore",
-    "In-app release update alerts for every new version",
+    "52 free document templates with Popular right now, everyday Hindi search, sample thumbnails, and “See a sample”",
+    "10 types of police complaint, plus passport annexures and affidavits citing official sources",
+    "Paper and notary badges, and an optional stamp paper layout on A4 or Legal with an adjustable stamp gap",
+    "Templates in Hindi and Telugu, with optional photo and signature kept on the device",
+    "Send a template to a shop, and shop counter mode with Print now and Clear for next customer",
+    "Ready to collect alert with token, chime, and browser notification; Print again from history",
+    "Opt-in public shop page with services, prices, timings, a QR poster, and WhatsApp share",
+    "Refer a shop with a Founding Partner badge, and Owner Reports with CSV and A4 export",
+    "GST tax invoices, Typing / DTP charges, and pending pickups with WhatsApp reminders",
+    "Help Center and What’s new pages on the website",
   ],
   macos: {
-    url: "/downloads/PrintHub-0.1.0-macos.dmg",
-    filename: "PrintHub-0.1.0-macos.dmg",
-    sizeBytes: 6975889,
-    sha256: "a993dd17b0867de7fb20b384a674dc22c88971f5568bb483d3dc9000fbe676f0",
+    url: "/downloads/PrintHub-0.2.0-macos.dmg",
+    filename: "PrintHub-0.2.0-macos.dmg",
+    sizeBytes: 7081930,
+    sha256: "4827828ad6214a45a034c7a91f23a9a81e7d6d4c04ee31e5c47a86657a25a2d8",
   },
   windows: {
-    url: "/downloads/PrintHub-0.1.0-windows-x64.exe",
-    filename: "PrintHub-0.1.0-windows-x64.exe",
-    sizeBytes: 5542823,
-    sha256: "5a2c6b6df977c5f1068d08965d0633414010e6faa9367510e1e9eac08510982c",
+    url: "/downloads/PrintHub-0.2.0-windows-x64.exe",
+    filename: "PrintHub-0.2.0-windows-x64.exe",
+    sizeBytes: 5627073,
+    sha256: "8c86b2f3ce4bee4ebfba5dff6341b1667318e74019f2df467c1642bd560e367b",
   },
   windowsX86: {
-    url: "/downloads/PrintHub-0.1.0-windows-x86.exe",
-    filename: "PrintHub-0.1.0-windows-x86.exe",
-    sizeBytes: 5125874,
-    sha256: "7fe65e45e8303a3af53de78308beddc526be17f67ed99ae3ba44ee2f50680f1c",
+    url: "/downloads/PrintHub-0.2.0-windows-x86.exe",
+    filename: "PrintHub-0.2.0-windows-x86.exe",
+    sizeBytes: 5206670,
+    sha256: "288e37afe710f82e2d39d778bde5fbaa15418d0421574fed36340cc45003006e",
   },
 } as const;
+
+/** Earlier releases, shown below the latest one on the What’s new page. */
+export const PREVIOUS_RELEASES = [
+  {
+    version: "0.1.0",
+    releasedAt: "2026-12-26",
+    highlights: [
+      "Clean scan enhancer for dark, shadowed phone photos of documents",
+      "Merge & N-up student mode: combine PDFs or images, 2 or 4 pages per A4 sheet",
+      "ID Card 2-in-1 and Passport Photo Sheet Maker",
+      "Token Queue Display, counter standees, and Auto-Delete Privacy Timer",
+      "Regulars / Khata, Shift closing summary, and 1-Click Local Backup & Restore",
+      "In-app release update alerts for every new version",
+    ],
+  },
+] as const;
 
 export const STEPS = [
   ["Place your QR", "Place your permanent PrintHub QR on the counter. Print it once and laminate it."],
@@ -327,4 +542,13 @@ export const TITLES: Record<string, string> = {
   "/terms": "Terms — PrintHub",
   "/help": "Help Center — PrintHub",
   "/whats-new": "What's new — PrintHub",
+};
+
+/** Meta descriptions for the main marketing pages. */
+export const META_DESCRIPTIONS: Record<string, string> = {
+  "/": "PrintHub is the free Smart Print Desk for Xerox, print, and internet shops. Customers upload files through one permanent counter QR. Free document templates, GST invoices, and UPI billing.",
+  "/features": "Explore PrintHub features: QR printing, 52 free document templates, Ready to collect alerts, GST tax invoices, a public shop page, owner reports, Khata, and more. Free for every shop.",
+  "/how-it-works": "See how PrintHub works: customers scan your shop QR or fill in a free template, send files to your shop, and get a Ready to collect alert when their print is ready.",
+  "/help": "PrintHub Help Center: step-by-step guides for connecting printers, setting up your shop QR, receiving customer files, and managing billing.",
+  "/whats-new": "What’s new in PrintHub v0.2.0: free document templates, Ready to collect alerts, public shop pages, GST tax invoices, owner reports, and more.",
 };

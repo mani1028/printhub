@@ -3,7 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { Link } from "../Link";
 import { AdSlot } from "../components/AdSlot";
 import type { AppRemoteConfig } from "../lib/api";
-import { LATEST_RELEASE } from "../content";
+import { LATEST_RELEASE, PREVIOUS_RELEASES } from "../content";
 import { HELP_GUIDES, guideBySlug } from "../helpContent";
 
 function HelpAd({ config }: { config: AppRemoteConfig }) {
@@ -44,6 +44,18 @@ export function WhatsNew({ config }: { config: AppRemoteConfig }) {
           </article>
           <HelpAd config={config} />
         </div>
+        {PREVIOUS_RELEASES.map((rel) => (
+          <div className="mk-container help-layout" key={rel.version}>
+            <article className="help-article" id={"v" + rel.version}>
+              <p className="mk-kicker">Earlier release</p>
+              <h2>PrintHub v{rel.version}</h2>
+              <p className="help-meta">Released {rel.releasedAt}</p>
+              <ul className="help-list">
+                {rel.highlights.map((h) => <li key={h}>{h}</li>)}
+              </ul>
+            </article>
+          </div>
+        ))}
       </section>
     </main>
   );

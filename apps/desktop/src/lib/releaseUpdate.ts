@@ -13,7 +13,7 @@ declare const __APP_VERSION__: string | undefined;
 
 /** Installed app version, injected from package.json by Vite. */
 export const CURRENT_APP_VERSION: string =
-	typeof __APP_VERSION__ === "string" && __APP_VERSION__ ? __APP_VERSION__ : "0.1.0";
+	typeof __APP_VERSION__ === "string" && __APP_VERSION__ ? __APP_VERSION__ : "0.2.0";
 
 export type ReleaseDownload = { url: string; filename: string };
 

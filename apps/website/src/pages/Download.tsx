@@ -37,21 +37,21 @@ const COMPAT_ROWS: readonly CompatRow[] = [
     os: "Windows 11 (64-bit & ARM64)",
     status: "supported",
     statusLabel: "Supported",
-    file: "PrintHub-0.1.0-windows-x64.exe",
+    file: "PrintHub-0.2.0-windows-x64.exe",
     notes: "Recommended for all modern PCs. Windows 11 ARM64 runs smoothly via Windows built-in emulation.",
   },
   {
     os: "Windows 10 (64-bit, version 1809+)",
     status: "supported",
     statusLabel: "Supported",
-    file: "PrintHub-0.1.0-windows-x64.exe",
+    file: "PrintHub-0.2.0-windows-x64.exe",
     notes: "Covers most Xerox and print shop PCs. Includes automatic WebView2 check.",
   },
   {
     os: "Windows 10 (32-bit / x86)",
     status: "supported",
     statusLabel: "Supported",
-    file: "PrintHub-0.1.0-windows-x86.exe",
+    file: "PrintHub-0.2.0-windows-x86.exe",
     notes: "Built for older 32-bit counter PCs running Windows 10.",
   },
   {
@@ -65,7 +65,7 @@ const COMPAT_ROWS: readonly CompatRow[] = [
     os: "macOS 10.15 Catalina – Sequoia (Apple Silicon M1–M4)",
     status: "supported",
     statusLabel: "Supported",
-    file: "PrintHub-0.1.0-macos.dmg",
+    file: "PrintHub-0.2.0-macos.dmg",
     notes: "Native Apple Silicon build. Uses CUPS printers already set up on the Mac.",
   },
   {

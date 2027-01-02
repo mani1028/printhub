@@ -125,6 +125,25 @@ export function HowItWorks() {
         </div>
       </section>
 
+      <section className="section" aria-labelledby="template-flow-title">
+        <h2 id="template-flow-title">Need a document? Send a template to the shop</h2>
+        <div className="split-notes">
+          <article>
+            <h3>1. Fill in a template</h3>
+            <p>Open the free templates from the shop’s page or its public shop page. Choose a document, fill in the form, and check the live preview.</p>
+          </article>
+          <article>
+            <h3>2. Send it to the shop</h3>
+            <p>Select Send to shop. The document arrives on the shop computer like any other print request, and the customer gets a token.</p>
+          </article>
+          <article>
+            <h3>3. Ready to collect</h3>
+            <p>When the shop has printed it, the customer sees a Ready to collect alert with their token. They can also choose Print again from their history later.</p>
+          </article>
+        </div>
+        <p className="mk-new-flow-link"><Link to="/templates" className="mk-new-flow-a">Browse free document templates →</Link></p>
+      </section>
+
       <section className="section">
         <h2>Who needs what</h2>
         <div className="split-notes">

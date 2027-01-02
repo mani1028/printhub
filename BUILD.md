@@ -16,7 +16,7 @@ FastAPI server (VPS PostgreSQL) holds only accounts + linked devices.
 3. Actions tab → **Build Desktop (Windows + macOS)** → Run workflow.
 4. Download artifacts: `printhub-windows-x64` (.msi + .exe),
    `printhub-macos-apple-silicon` (.dmg), `printhub-macos-intel` (.dmg).
-5. Push a `v0.1.0` tag later for release builds.
+5. Push a `v0.2.0` tag later for release builds.
 
 ## Option B — Build on your Mac
 ```bash

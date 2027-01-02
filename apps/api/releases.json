@@ -1,33 +1,37 @@
 {
-  "version": "0.1.0",
-  "released_at": "2026-12-26",
-  "title": "PrintHub v0.1.0 — New Counter & PDF Tools",
+  "version": "0.2.0",
+  "released_at": "2027-01-02",
+  "title": "PrintHub v0.2.0 — Free Templates, Ready to Collect & GST Bills",
   "notes": [
-    "Clean scan enhancer: turns dark, shadowed phone photos of documents into crisp white-page A4 prints and saves toner.",
-    "Merge & N-up student mode: combine several PDFs or photos into one job and print 2 or 4 pages per A4 sheet.",
-    "ID Card 2-in-1 and Passport Photo Sheet Maker for exact-size copies on A4 or 4×6\" photo sheets.",
-    "Token Queue Display, printable counter standees, and the Auto-Delete Privacy Timer.",
-    "Regulars / Khata ledger, End-of-Day Shift Closing summary, and 1-Click Local Backup & Restore.",
-    "Release update alerts: PrintHub now tells you inside the app when a new version is ready."
+    "52 free document templates with Popular right now, everyday Hindi search, sample thumbnails, and \"See a sample\".",
+    "10 types of police complaint, plus passport annexures and affidavits citing official sources.",
+    "Paper and notary badges, and an optional stamp paper layout on A4 or Legal with an adjustable stamp gap.",
+    "Templates in Hindi and Telugu, with optional photo and signature kept on the device.",
+    "Send a template to a shop, and shop counter mode with Print now and Clear for next customer.",
+    "Ready to collect alert with token, chime, and browser notification; Print again from history.",
+    "Opt-in public shop page with services, prices, timings, a QR poster, and WhatsApp share.",
+    "Refer a shop with a Founding Partner badge, and Owner Reports with CSV and A4 export.",
+    "GST tax invoices, Typing / DTP charges, and pending pickups with WhatsApp reminders.",
+    "Help Center and What's new pages on the website."
   ],
   "downloads": {
     "macos": {
-      "url": "/downloads/PrintHub-0.1.0-macos.dmg",
-      "filename": "PrintHub-0.1.0-macos.dmg",
-      "size_bytes": 6975889,
-      "sha256": "a993dd17b0867de7fb20b384a674dc22c88971f5568bb483d3dc9000fbe676f0"
+      "url": "/downloads/PrintHub-0.2.0-macos.dmg",
+      "filename": "PrintHub-0.2.0-macos.dmg",
+      "size_bytes": 7081930,
+      "sha256": "4827828ad6214a45a034c7a91f23a9a81e7d6d4c04ee31e5c47a86657a25a2d8"
     },
     "windows": {
-      "url": "/downloads/PrintHub-0.1.0-windows-x64.exe",
-      "filename": "PrintHub-0.1.0-windows-x64.exe",
-      "size_bytes": 5542823,
-      "sha256": "5a2c6b6df977c5f1068d08965d0633414010e6faa9367510e1e9eac08510982c"
+      "url": "/downloads/PrintHub-0.2.0-windows-x64.exe",
+      "filename": "PrintHub-0.2.0-windows-x64.exe",
+      "size_bytes": 5627073,
+      "sha256": "8c86b2f3ce4bee4ebfba5dff6341b1667318e74019f2df467c1642bd560e367b"
     },
     "windows_x86": {
-      "url": "/downloads/PrintHub-0.1.0-windows-x86.exe",
-      "filename": "PrintHub-0.1.0-windows-x86.exe",
-      "size_bytes": 5125874,
-      "sha256": "7fe65e45e8303a3af53de78308beddc526be17f67ed99ae3ba44ee2f50680f1c"
+      "url": "/downloads/PrintHub-0.2.0-windows-x86.exe",
+      "filename": "PrintHub-0.2.0-windows-x86.exe",
+      "size_bytes": 5206670,
+      "sha256": "288e37afe710f82e2d39d778bde5fbaa15418d0421574fed36340cc45003006e"
     }
   },
   "download_page_url": "/download",

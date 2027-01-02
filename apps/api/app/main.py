@@ -3215,15 +3215,15 @@ async def bridge_customer_upload(slug: str, request: Request):
 _RELEASES_DEFAULT_FILE = Path(__file__).resolve().parent.parent / "releases.json"
 
 _FALLBACK_RELEASE: dict = {
-    "version": "0.1.0",
-    "released_at": "2026-12-26",
-    "title": "PrintHub v0.1.0 — New Counter & PDF Tools",
+    "version": "0.2.0",
+    "released_at": "2027-01-02",
+    "title": "PrintHub v0.2.0 — Free Templates, Ready to Collect & GST Bills",
     "notes": [
-        "Clean scan enhancer: turns dark, shadowed phone photos of documents into crisp white-page A4 prints.",
-        "Merge & N-up student mode: combine PDFs or photos and print 2 or 4 pages per A4 sheet.",
+        "52 free document templates, including police complaints, passport annexures, and affidavits.",
+        "Ready to collect alerts, GST tax invoices, public shop pages, and owner reports.",
     ],
     "downloads": {
-        "macos": {"url": "/downloads/PrintHub-0.1.0-macos.dmg", "filename": "PrintHub-0.1.0-macos.dmg"},
+        "macos": {"url": "/downloads/PrintHub-0.2.0-macos.dmg", "filename": "PrintHub-0.2.0-macos.dmg"},
         "windows": None,
     },
     "download_page_url": "/download",
