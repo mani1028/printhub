@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { AdSlot } from "../components/AdSlot";
+import type { AppRemoteConfig } from "../lib/api";
 import { ArrowRight, Check } from "lucide-react";
 import { Link } from "../Link";
 import { FEATURE_CHAPTERS, FEATURE_GROUPS } from "../content";
 
 const BY_ID = new Map(FEATURE_GROUPS.map((g) => [g.id, g]));
 
-export function Features() {
+export function Features({ config }: { config?: AppRemoteConfig }) {
   const [active, setActive] = useState(FEATURE_CHAPTERS[0].id);
 
   useEffect(() => {
@@ -75,8 +77,8 @@ export function Features() {
           const groups = chapter.groups.map((id) => BY_ID.get(id)).filter((g) => g !== undefined);
           const odd = groups.length % 2 === 1;
           return (
+            <Fragment key={chapter.id}>
             <section
-              key={chapter.id}
               id={chapter.id}
               className={`mk-chapter${ci % 2 === 1 ? " is-soft" : ""}`}
               aria-labelledby={`${chapter.id}-title`}
@@ -111,6 +113,8 @@ export function Features() {
                 </div>
               </div>
             </section>
+            {ci === 1 && config && <AdSlot slot="website_midpage" config={config} className="web-ad-midpage" />}
+            </Fragment>
           );
         })}
       </div>

@@ -79,6 +79,19 @@ export function ServiceEditorModal({
 		} as ServiceDef;
 		if (variants.length) next.variants = variants;
 		else delete next.variants;
+		if (service && next.id === "dtp" && !next.custom) {
+			const changed = next.price !== service.price || next.unit !== service.unit;
+			if (changed) {
+				const mode = next.unit === "page" ? "page" : "flat";
+				const prev = service.typing ?? { defaultMode: mode, perPage: null, flat: null };
+				const parsed = rate.trim() === "" && !variants.length ? null : next.price;
+				next.typing = {
+					...prev,
+					defaultMode: mode,
+					...(mode === "page" ? { perPage: parsed } : { flat: parsed }),
+				};
+			}
+		}
 		onSave(next);
 	};
 

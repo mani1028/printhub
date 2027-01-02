@@ -1,3 +1,4 @@
+import { useI18n } from "../i18n";
 import { useState } from "react";
 import {
 	CURRENT_SCHEMA_VERSION,
@@ -19,6 +20,7 @@ export function UpdatesAndBackupsCard({
 	onUpdateFound?: (res: UpdateCheckResult) => void;
 	flash: (m: string) => void;
 }) {
+	const { t } = useI18n();
 	const [checking, setChecking] = useState(false);
 	const [result, setResult] = useState<UpdateCheckResult | null>(null);
 	const [backups, setBackups] = useState<LocalBackupSnapshot[]>(() =>
@@ -50,7 +52,7 @@ export function UpdatesAndBackupsCard({
 
 	return (
 		<section className="card settings-card settings-updates">
-			<h2 className="card-title">Updates &amp; Safe Backups</h2>
+			<h2 className="card-title">{t("settings.updatesSafeBackups")}</h2>
 			<p className="small muted">
 				PrintHub v{APP_VERSION} · Data schema v{CURRENT_SCHEMA_VERSION}. Before any
 				update or migration, PrintHub automatically saves a local backup snapshot
@@ -63,14 +65,14 @@ export function UpdatesAndBackupsCard({
 					disabled={checking}
 					onClick={onCheck}
 				>
-					{checking ? "Checking…" : "Check for updates"}
+					{checking ? "Checking…" : t("settings.checkUpdates")}
 				</button>
 				<button
 					type="button"
 					className="btn secondary"
 					onClick={onSaveBackup}
 				>
-					Save backup now
+					{t("settings.saveBackupNow")}
 				</button>
 			</div>
 			{result && (
@@ -98,7 +100,7 @@ export function UpdatesAndBackupsCard({
 				</div>
 			)}
 			<p className="small muted" style={{ marginTop: 10 }}>
-				Saved snapshots: <strong>{backups.length} / 5</strong>
+				{t("settings.savedSnapshots")} <strong>{backups.length} / 5</strong>
 				{backups[0]
 					? ` · Latest: ${new Date(backups[0].createdAt).toLocaleString()}`
 					: " · Automatic backup runs before every migration or update."}

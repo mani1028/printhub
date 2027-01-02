@@ -273,9 +273,15 @@ export const register = async (
 	email: string,
 	password: string,
 	shopName = "",
+	referralCode = "",
 ) =>
 	startSession(
-		await post("/auth/register", { email, password, shop_name: shopName }),
+		await post("/auth/register", {
+			email,
+			password,
+			shop_name: shopName,
+			...(referralCode.trim() ? { referral_code: referralCode.trim().toUpperCase() } : {}),
+		}),
 	);
 export const login = async (email: string, password: string) => {
 	const d = await post("/auth/login", { email, password });
@@ -405,6 +411,11 @@ export const linkEmailIdentity = (email: string, password: string) =>
 	post("/auth/link-identity", { provider: "email", email, password }, true);
 export const linkGoogleIdentity = (idToken: string) =>
 	post("/auth/link-identity", { provider: "google", id_token: idToken }, true);
+export const fetchMyShopAdsEnabled = async (): Promise<boolean> => {
+	const me = await call<{ features?: { ads_enabled?: boolean } }>("/me", { method: "GET" }, true);
+	// Older API versions omit the feature map; the platform default is on.
+	return me.features?.ads_enabled !== false;
+};
 export const deleteAccount = () => call("/me", { method: "DELETE" }, true);
 
 export const listDevices = async (): Promise<DeviceInfo[]> =>
@@ -483,6 +494,10 @@ export type AdSlotConfig = {
 	enabled: boolean;
 	format: string;
 	unit_id: string;
+	/** Desktop and TV queue slots only: Google Ad Manager. */
+	network?: "gam";
+	gam_path?: string;
+	gam_size?: string;
 };
 
 export type AppRemoteConfig = {
@@ -496,6 +511,16 @@ export type AppRemoteConfig = {
 		customer_qr_footer: AdSlotConfig;
 		desktop_sidebar_card: AdSlotConfig;
 		website_pages: AdSlotConfig;
+	website_download: AdSlotConfig;
+	desktop_update_download: AdSlotConfig;
+	desktop_about_card: AdSlotConfig;
+	queue_display_idle: AdSlotConfig;
+	customer_offline: AdSlotConfig;
+	customer_history: AdSlotConfig;
+	website_midpage: AdSlotConfig;
+	website_help: AdSlotConfig;
+	website_shop_page: AdSlotConfig;
+	website_templates: AdSlotConfig;
 	};
 	b2b_sponsors: { name: string; url: string; tagline?: string }[];
 };
@@ -512,17 +537,50 @@ export const DEFAULT_APP_CONFIG: AppRemoteConfig = {
 		customer_qr_footer: { enabled: false, format: "320x50", unit_id: "" },
 		desktop_sidebar_card: { enabled: false, format: "compact-static", unit_id: "" },
 		website_pages: { enabled: false, format: "responsive", unit_id: "" },
+	website_download: { enabled: false, format: "responsive", unit_id: "" },
+	desktop_update_download: { enabled: false, format: "compact", unit_id: "" },
+	desktop_about_card: { enabled: false, format: "compact-static", unit_id: "" },
+	queue_display_idle: { enabled: false, format: "sponsor-strip", unit_id: "" },
+	customer_offline: { enabled: false, format: "300x250", unit_id: "" },
+	customer_history: { enabled: false, format: "compact-static", unit_id: "" },
+	website_midpage: { enabled: false, format: "responsive", unit_id: "" },
+	website_help: { enabled: false, format: "responsive", unit_id: "" },
+	website_shop_page: { enabled: false, format: "responsive", unit_id: "" },
+	website_templates: { enabled: false, format: "responsive", unit_id: "" },
 	},
 	b2b_sponsors: [],
 };
 
+const APP_CONFIG_CACHE_KEY = "printhub.appConfig.v1";
+const APP_CONFIG_TTL_MS = 60 * 60 * 1000;
+
+function readCachedAppConfig(): AppRemoteConfig | null {
+	try {
+		const raw = localStorage.getItem(APP_CONFIG_CACHE_KEY);
+		if (!raw) return null;
+		const cached = JSON.parse(raw) as { at?: number; config?: AppRemoteConfig };
+		if (!cached || typeof cached.at !== "number" || !cached.config) return null;
+		if (Date.now() - cached.at > APP_CONFIG_TTL_MS) return null;
+		return {
+			...DEFAULT_APP_CONFIG,
+			...cached.config,
+			slots: { ...DEFAULT_APP_CONFIG.slots, ...(cached.config.slots ?? {}) },
+		};
+	} catch {
+		return null;
+	}
+}
+
+/** Ads/app config, cached locally for 1 hour so the API is not called on every launch. */
 export async function fetchAppConfig(): Promise<AppRemoteConfig> {
 	if (!apiConfigured) return DEFAULT_APP_CONFIG;
+	const cached = readCachedAppConfig();
+	if (cached) return cached;
 	try {
 		const r = await fetch(`${BASE}/config/app`, { method: "GET" });
 		if (!r.ok) return DEFAULT_APP_CONFIG;
 		const d = (await r.json()) as Partial<AppRemoteConfig>;
-		return {
+		const merged: AppRemoteConfig = {
 			...DEFAULT_APP_CONFIG,
 			...d,
 			slots: {
@@ -531,7 +589,54 @@ export async function fetchAppConfig(): Promise<AppRemoteConfig> {
 			},
 			b2b_sponsors: Array.isArray(d.b2b_sponsors) ? d.b2b_sponsors : [],
 		};
+		try {
+			localStorage.setItem(APP_CONFIG_CACHE_KEY, JSON.stringify({ at: Date.now(), config: merged }));
+		} catch {
+			/* storage unavailable: keep in memory only */
+		}
+		return merged;
 	} catch {
 		return DEFAULT_APP_CONFIG;
 	}
 }
+
+export interface PublicShopServiceItem {
+	id: string;
+	name: string;
+	price: number;
+	unit: string;
+}
+
+export interface PublicShopProfileData {
+	enabled: boolean;
+	slug: string;
+	display_name: string;
+	address: string;
+	timings: string;
+	phone: string;
+	whatsapp: string;
+	maps_url: string;
+	services: PublicShopServiceItem[];
+	bridge_slug?: string;
+	noindex: boolean;
+}
+
+export const getMyPublicShop = (): Promise<PublicShopProfileData> =>
+	call<PublicShopProfileData>("/me/public-shop", { method: "GET" }, true);
+
+export const saveMyPublicShop = (body: Omit<PublicShopProfileData, "bridge_slug">): Promise<PublicShopProfileData> =>
+	call<PublicShopProfileData>("/me/public-shop", { method: "PUT", body: JSON.stringify(body) }, true);
+
+export interface ReferralStatus {
+	referral_code: string;
+	referral_count: number;
+	founding_partner: boolean;
+	badge_threshold: number;
+	referred_by_code: string | null;
+}
+
+export const getMyReferral = (): Promise<ReferralStatus> =>
+	call<ReferralStatus>("/me/referral", { method: "GET" }, true);
+
+export const claimReferralCode = (code: string): Promise<{ ok: boolean; referred_by_code: string }> =>
+	post("/me/referral/claim", { code: code.trim().toUpperCase() }, true);

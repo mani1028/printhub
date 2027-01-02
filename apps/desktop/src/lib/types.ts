@@ -1,6 +1,10 @@
+import type { GstInvoiceRecord, GstSettings } from "./gst";
 import type { PrinterRule } from "./printerRouter";
 export type { PrinterColorRole, PrinterRule } from "./printerRouter";
 import type { InkMode } from "./inkModes";
+import type { LanguageCode } from "../i18n/types";
+import type { TypingConfig, TypingMode } from "./typing";
+import type { PickupReminderSettings } from "./pickups";
 
 export type TwoUpLayout = "side-by-side" | "stacked";
 
@@ -100,6 +104,10 @@ export type Job = {
 	id: string;
 	requestNo: number;
 	token: string;
+	/** Original token when created via customer "Print again from history". */
+	reprintOf?: string;
+	/** Optional GST Tax Invoice attached to this job or walk-in bill. */
+	gstInvoice?: GstInvoiceRecord;
 	uploadId?: string;
 	originalPath?: string;
 	title: string;
@@ -135,6 +143,39 @@ export type Job = {
 	inkSaverOriginalId?: string;
 	/** True when the file on disk was cleared by the Auto-Delete Privacy Timer (billing metadata kept). */
 	fileAutoDeleted?: boolean;
+	/** Optional customer mobile number (for WhatsApp bills / reminders). */
+	customerPhone?: string;
+	/** Live estimate the customer saw on the upload page before submitting. */
+	customerEstimate?: CustomerEstimate;
+	/** Line items for a fast walk-in counter bill. */
+	walkInItems?: WalkInItem[];
+};
+
+export type CustomerEstimate = {
+	total: number;
+	pages: number;
+	summary: string;
+	hasCounterPriced?: boolean;
+};
+
+export type WalkInItem = {
+	id: string;
+	name: string;
+	qty: number;
+	unitPrice: number;
+	total: number;
+	serviceId?: string;
+	typingMode?: TypingMode;
+	typingPages?: number;
+	note?: string;
+};
+
+export type WhatsAppTemplates = {
+	billPaid: string;
+	billUnpaid: string;
+	khataReminder: string;
+	readyAlert?: string;
+	pickupReminder?: string;
 };
 
 /** One type / size of a service with its own price, e.g. "4×6" ₹120. */
@@ -158,6 +199,8 @@ export type ServiceDef = {
 	custom?: boolean;
 	/** Optional types / sizes with their own prices. */
 	variants?: ServiceVariant[];
+	/** Owner-configured Typing / DTP rates. Null means not set. */
+	typing?: TypingConfig;
 };
 
 /** Lowest price a customer can pay: cheapest type/size when the service has any, else the base rate. */
@@ -223,6 +266,9 @@ export function normalizeServices(raw: unknown): ServiceDef[] {
 			if (variants.length) svc.variants = variants;
 			else delete svc.variants;
 		}
+		if (id === "dtp" && !svc.custom && svc.name === "DTP / typing / resume") {
+			svc.name = "Typing / DTP";
+		}
 		out.push(svc);
 	}
 	return out.length ? out : defaultServices;
@@ -243,6 +289,8 @@ export type Settings = {
 	deviceName: string;
 	shopMode: boolean;
 	darkMode: boolean;
+	/** App & default customer page language. */
+	language?: LanguageCode;
 	pricingEnabled: boolean; // OFF by default at launch
 	/** Rush hour: Fast print / Print dialog marks the bill Paid (Cash) when the job finishes printing. */
 	autoMarkPaidOnPrint?: boolean;
@@ -305,6 +353,12 @@ export type Settings = {
 	stationName?: string;
 	/** Shop staff members with roles, 4-digit PINs, and individual revocable phone tokens. */
 	staff?: StaffMember[];
+	/** Customisable WhatsApp click-to-chat message templates. */
+	whatsappTemplates?: WhatsAppTemplates;
+	/** Optional local end-of-day reminder for uncollected jobs. Off by default. */
+	pickupReminder?: PickupReminderSettings;
+	/** Optional GST billing settings (toggle, GSTIN, per-service SAC/HSN & rates, FY counters). */
+	gst?: GstSettings;
 };
 
 /** Preview helper: named public host → HTTPS; else LAN (live app uses quick tunnel when hostname empty). */
@@ -374,11 +428,12 @@ export const defaultServices: ServiceDef[] = [
 	},
 	{
 		id: "dtp",
-		name: "DTP / typing / resume",
+		name: "Typing / DTP",
 		hint: "Typing, resume, letters",
 		unit: "job",
-		price: 50,
+		price: 0,
 		enabled: true,
+		typing: { defaultMode: "page", perPage: null, flat: null },
 	},
 	{
 		id: "formhelp",
@@ -566,27 +621,19 @@ export function fmtSize(bytes: number): string {
 }
 
 export function isPrintedJob(job: Job): boolean {
-	return (
-		job.kind === "print" &&
-		(job.status === "printing" || job.status === "ready" || job.status === "collected")
-	);
-}
-
-/** Print finished (Ready / Collected) — safe to take payment in bulk. */
-export function isDonePrintJob(job: Job): boolean {
-	return job.status === "ready" || job.status === "collected";
-}
-
-/** Unpaid bills whose work is already printed/completed (bulk "Mark all printed paid"). */
-export function printedUnpaidJobs(jobs: Job[]): Job[] {
-	return jobs.filter((j) => isDonePrintJob(j) && isBillableJob(j) && !j.paid);
+	return job.status === "ready" || job.status === "collected" || job.status === "printing";
 }
 
 export function isBillableJob(job: Job): boolean {
-	return job.status !== "cancelled" && job.status !== "failed" && job.amount > 0;
+	if (job.status === "cancelled" || job.status === "failed") return false;
+	return job.amount > 0 || Boolean(job.paid);
 }
 
-const RECEIVE_SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
+export function printedUnpaidJobs(jobs: Job[]): Job[] {
+	return jobs.filter((j) => isPrintedJob(j) && !j.paid && j.amount > 0 && j.paymentMethod !== "khata");
+}
+
+const RECEIVE_SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
 
 /** Stable slug from shop name (LAN /s/… and preferred cloud /b/…). */
 export function shopNameToReceiveSlug(shopName: string): string {

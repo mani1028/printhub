@@ -4,7 +4,7 @@ import { Link } from "../Link";
 const FLOW = [
   ["Install", "Put PrintHub on the Windows or macOS computer that already has the printer. Sign in inside the app; your permanent shop link is ready.", "/hero/computer.png?v=4", "PrintHub print queue on the shop computer"],
   ["Show the QR", "Print your permanent shop QR and keep it at the counter. It never changes, even after a restart.", "/hero/phone.png?v=4", "Phone showing the PrintHub QR upload screen"],
-  ["Customer uploads", "The phone browser opens on mobile data or shop Wi-Fi. The customer sends a PDF or photo, picks extras like Lamination with one tap, and watches live print progress. No app, no account.", "/hero/phone.png?v=4", "Phone showing the PrintHub QR upload screen"],
+  ["Customer uploads", "The phone browser opens the shop's upload page over the internet. The customer sends a PDF or photo, picks extras like Lamination with one tap, and watches live print progress. No app, no account.", "/hero/phone.png?v=4", "Phone showing the PrintHub QR upload screen"],
   ["Review and print", "The file arrives on the shop computer. Edit pages, choose an Ink Saver mode, then print from the PC or from your phone at /staff. Mark Paid (Cash or UPI) and Done.", "/hero/computer.png?v=4", "PrintHub print queue on the shop computer"],
   ["Collect", "The customer collects with the token. Files stay on the shop computer.", "/hero/printer.png?v=4", "Shop printer with a page in the output tray"],
 ] as const;
@@ -78,7 +78,7 @@ export function HowItWorks() {
       <header className="page-hero">
         <div className="page-hero-copy">
           <h1>Scan, upload, print, collect</h1>
-          <p>The customer uses the phone browser on mobile data or shop Wi-Fi. You print from the computer that already has the printer.</p>
+          <p>The customer uses any phone browser with internet. You print from the computer that already has the printer.</p>
           <div className="hero-actions">
             <Link to="/download" className="btn">Download free</Link>
           </div>
@@ -134,7 +134,7 @@ export function HowItWorks() {
           </article>
           <article>
             <h3>Customer</h3>
-            <p>A phone browser and the shop QR. Mobile data or shop Wi-Fi both work. No customer account.</p>
+            <p>A phone browser, internet, and the shop QR. No customer account.</p>
           </article>
         </div>
       </section>

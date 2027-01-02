@@ -12,7 +12,9 @@ import {
 	Users,
 } from "lucide-react";
 import { fmtRupee, roundMoney } from "../lib/khata";
+import { useI18n } from "../i18n";
 import type { Job, KhataAccount, KhataEntry, Settings } from "../lib/types";
+import { typingTotals, typingTotalsForJob, TYPING_SERVICE_ID, TYPING_SERVICE_NAME } from "../lib/typing";
 
 export interface ShiftClosingPanelProps {
 	settings: Settings;
@@ -59,6 +61,7 @@ export function ShiftClosingPanel({
 	khataEntries,
 	onFlash,
 }: ShiftClosingPanelProps) {
+	const { t } = useI18n();
 	const todayStr = useMemo(() => toLocalDateStr(new Date()), []);
 	const yesterdayStr = useMemo(() => {
 		const d = new Date();
@@ -224,6 +227,7 @@ export function ShiftClosingPanel({
 			colourPages,
 			inkSaverJobs,
 			servicesRevenue: roundMoney(servicesRevenue),
+			typing: typingTotals(dayJobs),
 			printers,
 			staff,
 		};
@@ -267,10 +271,13 @@ export function ShiftClosingPanel({
 			["Colour Pages", data.colourPages].map(csvEsc).join(","),
 			["Ink Saver Jobs", data.inkSaverJobs].map(csvEsc).join(","),
 			["Services Revenue (₹)", data.servicesRevenue].map(csvEsc).join(","),
+			["Typing / DTP Jobs", data.typing.jobs].map(csvEsc).join(","),
+			["Typing / DTP Pages", data.typing.pages].map(csvEsc).join(","),
+			["Typing / DTP Revenue (₹)", data.typing.amount].map(csvEsc).join(","),
 			"",
 			"Itemized Jobs"
 			,
-			"Time,Token,Job,Kind,Status,Pages,Colour,Printer,Staff,Amount (₹),Payment"
+			"Time,Token,Job,Kind,Status,Pages,Colour,Printer,Staff,Amount (₹),Payment,Typing / DTP (₹),Typing / DTP Notes"
 		];
 		for (const j of data.dayJobs) {
 			const payLabel = j.paid
@@ -291,6 +298,8 @@ export function ShiftClosingPanel({
 					j.actedByStaffName || "Counter / Owner",
 					j.amount,
 					payLabel,
+					typingTotalsForJob(j).amount,
+					(j.walkInItems ?? []).filter((it) => it.serviceId === TYPING_SERVICE_ID && it.note).map((it) => it.note).join("; "),
 				]
 					.map(csvEsc)
 					.join(","),
@@ -347,16 +356,12 @@ export function ShiftClosingPanel({
 							type="button"
 							className={"shift-pill" + (dateStr === todayStr ? " on" : "")}
 							onClick={() => setDateStr(todayStr)}
-						>
-							Today
-						</button>
+						>{t("common.today")}</button>
 						<button
 							type="button"
 							className={"shift-pill" + (dateStr === yesterdayStr ? " on" : "")}
 							onClick={() => setDateStr(yesterdayStr)}
-						>
-							Yesterday
-						</button>
+						>{t("shift.yesterday")}</button>
 					</div>
 					<span className="shift-day-label small muted">{displayDate}</span>
 				</div>
@@ -367,7 +372,7 @@ export function ShiftClosingPanel({
 					</button>
 					<button type="button" className="btn small" onClick={handlePrintReport}>
 						<Printer size={14} aria-hidden="true" />
-						<span>Print / Save PDF</span>
+						<span>{t("shift.printSavePdf")}</span>
 					</button>
 				</div>
 			</div>
@@ -388,7 +393,7 @@ export function ShiftClosingPanel({
 				<div className="shift-sum-cell shift-sum-total">
 					<div className="shift-sum-top">
 						<span className="shift-ico tone-blue"><Wallet size={16} aria-hidden="true" /></span>
-						<span className="shift-sum-label">{isToday ? "Total collected today" : "Total collected"}</span>
+						<span className="shift-sum-label">{t("shift.totalCollectedToday")}</span>
 					</div>
 					<div className="shift-sum-value shift-total-value">{fmtRupee(data.drawerTotal)}</div>
 					<div className="shift-sum-sub">Cash {fmtRupee(data.cashTotal)} + UPI {fmtRupee(data.upiTotal)}</div>
@@ -403,7 +408,7 @@ export function ShiftClosingPanel({
 					<div className="shift-sum-sub">
 						{data.khataSettleCash > 0
 							? fmtRupee(data.jobCash) + " bills · " + fmtRupee(data.khataSettleCash) + " Khata"
-							: "Cash in drawer"}
+							: t("shift.cashInDrawer")}
 					</div>
 				</div>
 
@@ -416,33 +421,33 @@ export function ShiftClosingPanel({
 					<div className="shift-sum-sub">
 						{data.khataSettleUpi > 0
 							? fmtRupee(data.jobUpi) + " print · " + fmtRupee(data.khataSettleUpi) + " Khata"
-							: "Received on UPI"}
+							: t("shift.receivedUpi")}
 					</div>
 				</div>
 
 				<div className="shift-sum-cell shift-kpi khata">
 					<div className="shift-sum-top">
 						<span className="shift-ico tone-violet"><BookUser size={16} aria-hidden="true" /></span>
-						<span className="shift-sum-label">Added to Khata</span>
+						<span className="shift-sum-label">{t("shift.addedKhata")}</span>
 					</div>
 					<div className="shift-sum-value ph-kpi-value">{fmtRupee(data.khataTotal)}</div>
 					<div className="shift-sum-sub">
 						{data.khataCount > 0
 							? data.khataCount + (data.khataCount === 1 ? " bill on credit" : " bills on credit")
-							: "No bills on credit"}
+							: t("shift.noCreditBills")}
 					</div>
 				</div>
 
 				<div className={"shift-sum-cell shift-kpi unpaid" + (data.unpaidCount > 0 ? " has-unpaid" : " is-clear")}>
 					<div className="shift-sum-top">
 						<span className={"shift-ico " + (data.unpaidCount > 0 ? "tone-amber" : "tone-green")}><Clock size={16} aria-hidden="true" /></span>
-						<span className="shift-sum-label">Still unpaid</span>
+						<span className="shift-sum-label">{t("shift.stillUnpaid")}</span>
 					</div>
 					<div className="shift-sum-value ph-kpi-value">{fmtRupee(data.unpaidAmt)}</div>
 					<div className="shift-sum-sub">
 						{data.unpaidCount > 0
 							? data.unpaidCount + (data.unpaidCount === 1 ? " bill left" : " bills left")
-							: "All bills paid"}
+							: t("shift.allPaid")}
 					</div>
 				</div>
 			</div>
@@ -450,7 +455,7 @@ export function ShiftClosingPanel({
 			{/* Today's printing */}
 			<div className="card section-card shift-volume-card">
 				<div className="spread shift-volume-head">
-					<h2 className="card-title">{isToday ? "Today's printing" : "Printing on " + displayDate}</h2>
+					<h2 className="card-title">{t("shift.todayPrinting")}</h2>
 					{data.totalPages > 0 && (
 						<div className="shift-mix-legend small">
 							<span className="shift-dot bw" /> B&amp;W {data.bwPages} ({bwPct}%)
@@ -461,7 +466,7 @@ export function ShiftClosingPanel({
 
 				<div className="shift-volume-grid">
 					<div className="shift-stat">
-						<div className="shift-stat-label">Total jobs</div>
+						<div className="shift-stat-label">{t("reports.jobs")}</div>
 						<div className="shift-stat-val">{data.totalJobs}</div>
 						<div className="small muted">{data.printJobCount} print · {data.serviceJobCount} {data.serviceJobCount === 1 ? "service" : "services"}</div>
 					</div>
@@ -473,12 +478,17 @@ export function ShiftClosingPanel({
 					<div className="shift-stat">
 						<div className="shift-stat-label"><Droplets size={14} aria-hidden="true" /> Ink Saver jobs</div>
 						<div className="shift-stat-val">{data.inkSaverJobs}</div>
-						<div className="small muted">Saved ink</div>
+						<div className="small muted">{t("shift.savedInk")}</div>
 					</div>
 					<div className="shift-stat">
-						<div className="shift-stat-label">Extra services</div>
+						<div className="shift-stat-label">{t("shift.extraServices")}</div>
 						<div className="shift-stat-val">{fmtRupee(data.servicesRevenue)}</div>
-						<div className="small muted">Lamination, binding &amp; more</div>
+						<div className="small muted">{t("shift.extraServicesHint")}</div>
+					</div>
+					<div className="shift-stat" data-testid="shift-typing">
+						<div className="shift-stat-label">{t("typing.title")}</div>
+						<div className="shift-stat-val">{fmtRupee(data.typing.amount)}</div>
+						<div className="small muted">{t("typing.shiftSummary", { jobs: data.typing.jobs, pages: data.typing.pages })}</div>
 					</div>
 				</div>
 
@@ -495,10 +505,10 @@ export function ShiftClosingPanel({
 				<div className="card section-card">
 					<div className="shift-card-head">
 						<span className="shift-ico sm tone-slate"><Printer size={15} aria-hidden="true" /></span>
-						<h2 className="card-title">By printer</h2>
+						<h2 className="card-title">{t("shift.byPrinter")}</h2>
 					</div>
 					{data.printers.length === 0 ? (
-						<p className="muted small" style={{ margin: "12px 0 0" }}>No printed pages recorded for {displayDate}.</p>
+						<p className="muted small" style={{ margin: "12px 0 0" }}>{t("shift.noPrintedFor")} {displayDate}.</p>
 					) : (
 						<div className="table-wrap ph-table-wrap shift-table-wrap">
 							<table className="data-table shift-table">
@@ -528,10 +538,10 @@ export function ShiftClosingPanel({
 				<div className="card section-card">
 					<div className="shift-card-head">
 						<span className="shift-ico sm tone-slate"><Users size={15} aria-hidden="true" /></span>
-						<h2 className="card-title">By staff</h2>
+						<h2 className="card-title">{t("shift.byStaff")}</h2>
 					</div>
 					{data.staff.length === 0 ? (
-						<p className="muted small" style={{ margin: "12px 0 0" }}>No staff activity recorded for {displayDate}.</p>
+						<p className="muted small" style={{ margin: "12px 0 0" }}>{t("shift.noStaffFor")} {displayDate}.</p>
 					) : (
 						<div className="table-wrap ph-table-wrap shift-table-wrap">
 							<table className="data-table shift-table">

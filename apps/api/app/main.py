@@ -188,6 +188,8 @@ class User(Base):
     features_json: Mapped[str | None] = mapped_column(Text, nullable=True, default="")
     city: Mapped[str | None] = mapped_column(String(120), nullable=True, default="")
     phone: Mapped[str | None] = mapped_column(String(40), nullable=True, default="")
+    referral_code: Mapped[str | None] = mapped_column(String(24), nullable=True, unique=True, index=True)
+    referred_by_user_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     identities: Mapped[list["UserIdentity"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     devices: Mapped[list["Device"]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
@@ -337,6 +339,24 @@ class AdminAccount(Base):
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class PublicShopProfile(Base):
+    """Opt-in public shop directory page served at /public/shops/{slug} and rendered on website /s/{slug}."""
+    __tablename__ = "public_shop_profiles"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True, index=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    slug: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    display_name: Mapped[str] = mapped_column(String(200), default="")
+    address: Mapped[str] = mapped_column(String(400), default="")
+    timings: Mapped[str] = mapped_column(String(200), default="")
+    phone: Mapped[str] = mapped_column(String(40), default="")
+    whatsapp: Mapped[str] = mapped_column(String(40), default="")
+    maps_url: Mapped[str] = mapped_column(String(500), default="")
+    services_json: Mapped[str] = mapped_column(Text, default="[]")
+    noindex: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Suggestion(Base):
     """Shop suggestions / bug reports / feature requests shown in the Admin panel."""
     __tablename__ = "suggestions"
@@ -384,7 +404,8 @@ def _migrate_user_columns() -> None:
             return
         have = {c["name"] for c in insp.get_columns("users")}
         wanted = {"account_status": ("VARCHAR(20)", "'active'"), "features_json": ("TEXT", "''"),
-                  "city": ("VARCHAR(120)", "''"), "phone": ("VARCHAR(40)", "''")}
+                  "city": ("VARCHAR(120)", "''"), "phone": ("VARCHAR(40)", "''"),
+                  "referral_code": ("VARCHAR(24)", "NULL"), "referred_by_user_id": ("VARCHAR(36)", "NULL")}
         with engine.begin() as conn:
             for col, (ddl, default) in wanted.items():
                 if col not in have:
@@ -597,6 +618,7 @@ class RegisterIn(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     display_name: str = Field(default="", max_length=200)
     shop_name: str = Field(default="", max_length=200)
+    referral_code: str = Field(default="", max_length=32)
 
     @field_validator("password")
     @classmethod
@@ -798,6 +820,10 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+# Slots added later (download-time, About, TV queue idle). Counted for AUTO activation too.
+AD_SLOT_ENV_KEYS_EXTRA = ("WEBSITE_DOWNLOAD", "DESKTOP_UPDATE_DOWNLOAD", "DESKTOP_ABOUT_CARD", "QUEUE_DISPLAY_IDLE", "CUSTOMER_OFFLINE", "CUSTOMER_HISTORY", "WEBSITE_MIDPAGE", "WEBSITE_HELP")
+
+
 def _build_ad_slot(env_key: str, fmt: str, ads_enabled: bool) -> dict:
     unit_id = os.environ.get(f"PRINTHUB_AD_SLOT_{env_key}_UNIT_ID", "").strip()
     explicit = os.environ.get(f"PRINTHUB_AD_SLOT_{env_key}_ENABLED")
@@ -810,6 +836,69 @@ def _build_ad_slot(env_key: str, fmt: str, ads_enabled: bool) -> dict:
         "format": fmt,
         "unit_id": unit_id,
     }
+
+
+
+# ---------------------------------------------------------------- Google Ad Manager (GPT) for desktop-app slots
+# AdSense is not allowed inside installed software, so the desktop and TV queue slots use
+# Google Ad Manager only. Off unless a GAM ad unit path is configured.
+GAM_SLOTS = ("desktop_sidebar_card", "desktop_about_card", "desktop_update_download", "queue_display_idle")
+GAM_SIZES = ("300x250", "320x50", "468x60", "728x90")
+GAM_DEFAULT_SIZE = {
+    "desktop_sidebar_card": "300x250",
+    "desktop_about_card": "300x250",
+    "desktop_update_download": "300x250",
+    "queue_display_idle": "728x90",
+}
+_GAM_PATH_RE = re.compile(r"^/\d{4,20}(?:/[A-Za-z0-9_\-\.]+){1,4}$")
+
+
+def gam_path_ok(path: str) -> bool:
+    # "test-local" shows a clearly labelled local test frame and never contacts Google.
+    return path == "test-local" or bool(_GAM_PATH_RE.fullmatch(path or ""))
+
+
+def _gam_slot_settings(slot: str, db: Session | None = None) -> dict:
+    env = slot.upper()
+    path = os.environ.get(f"PRINTHUB_AD_SLOT_{env}_GAM_PATH", "").strip()
+    size = os.environ.get(f"PRINTHUB_AD_SLOT_{env}_GAM_SIZE", "").strip().lower()
+    try:
+        if db is not None:
+            ov = _setting_get(db, f"ads.gam.{slot}")
+        else:
+            with SessionLocal() as s:
+                ov = _setting_get(s, f"ads.gam.{slot}")
+    except Exception:
+        ov = None
+    if isinstance(ov, dict):
+        if isinstance(ov.get("gam_path"), str):
+            path = ov["gam_path"].strip()
+        if isinstance(ov.get("gam_size"), str) and ov["gam_size"]:
+            size = ov["gam_size"].strip().lower()
+    if path and not gam_path_ok(path):
+        path = ""
+    if size not in GAM_SIZES:
+        size = GAM_DEFAULT_SIZE[slot]
+    return {"network": "gam", "gam_path": path, "gam_size": size}
+
+
+def _apply_gam_slots(slots: dict, ads_enabled: bool, db: Session | None = None) -> bool:
+    any_path = False
+    for name in GAM_SLOTS:
+        slot = slots[name]
+        explicit = os.environ.get(f"PRINTHUB_AD_SLOT_{name.upper()}_ENABLED")
+        explicit_off = bool(explicit is not None and explicit.strip() and not _env_bool(f"PRINTHUB_AD_SLOT_{name.upper()}_ENABLED", False))
+        gam = _gam_slot_settings(name, db)
+        slot.update(gam)
+        slot["enabled"] = bool(ads_enabled and gam["gam_path"] and not explicit_off)
+        if gam["gam_path"]:
+            any_path = True
+    return any_path
+
+
+def _finish_slots(slots: dict, ads_enabled: bool, db: Session | None = None) -> dict:
+    _apply_gam_slots(slots, ads_enabled, db)
+    return slots
 
 
 # ---------------------------------------------------------------- admin panel (runtime ads config)
@@ -1005,7 +1094,8 @@ def build_app_config(db: Session | None = None) -> dict:
     any_unit = any(
         os.environ.get(f"PRINTHUB_AD_SLOT_{k}_UNIT_ID", "").strip()
         for k in ("CUSTOMER_WAITING_VIDEO", "CUSTOMER_WAITING_RECT", "CUSTOMER_QR_FOOTER",
-                  "DESKTOP_SIDEBAR_CARD", "WEBSITE_PAGES"))
+                  "DESKTOP_SIDEBAR_CARD", "WEBSITE_PAGES", *AD_SLOT_ENV_KEYS_EXTRA))
+    any_unit = any_unit or any(_gam_slot_settings(n, db)["gam_path"] for n in GAM_SLOTS)
     if ov["enabled"] is not None:
         ads_enabled = bool(ov["enabled"])
         ads_mode = "forced_on" if ads_enabled else "forced_off"
@@ -1054,20 +1144,38 @@ def build_app_config(db: Session | None = None) -> dict:
         "active_shops": active_shops,
         "provider": provider,
         "transparency_note": transparency_note,
-        "slots": {
+        "slots": _finish_slots({
             "customer_waiting_video": _build_ad_slot("CUSTOMER_WAITING_VIDEO", "muted-video-15s", ads_enabled),
             "customer_waiting_rect": _build_ad_slot("CUSTOMER_WAITING_RECT", "300x250", ads_enabled),
             "customer_qr_footer": _build_ad_slot("CUSTOMER_QR_FOOTER", "320x50", ads_enabled),
             "desktop_sidebar_card": _build_ad_slot("DESKTOP_SIDEBAR_CARD", "compact-static", ads_enabled),
             "website_pages": _build_ad_slot("WEBSITE_PAGES", "responsive", ads_enabled),
-        },
+            "website_download": _build_ad_slot("WEBSITE_DOWNLOAD", "responsive", ads_enabled),
+            "desktop_update_download": _build_ad_slot("DESKTOP_UPDATE_DOWNLOAD", "compact", ads_enabled),
+            "desktop_about_card": _build_ad_slot("DESKTOP_ABOUT_CARD", "compact-static", ads_enabled),
+            "queue_display_idle": _build_ad_slot("QUEUE_DISPLAY_IDLE", "sponsor-strip", ads_enabled),
+            "customer_offline": _build_ad_slot("CUSTOMER_OFFLINE", "300x250", ads_enabled),
+            "customer_history": _build_ad_slot("CUSTOMER_HISTORY", "compact-static", ads_enabled),
+            "website_midpage": _build_ad_slot("WEBSITE_MIDPAGE", "responsive", ads_enabled),
+            "website_help": _build_ad_slot("WEBSITE_HELP", "responsive", ads_enabled),
+            "website_shop_page": _build_ad_slot("WEBSITE_SHOP_PAGE", "responsive", ads_enabled),
+            "website_templates": _build_ad_slot("WEBSITE_TEMPLATES", "responsive", ads_enabled),
+        }, ads_enabled, db),
         "b2b_sponsors": b2b_sponsors,
     }
 
 
 @app.get("/config/app")
-def app_config():
-    return build_app_config()
+def app_config(request: Request):
+    # Cacheable for 1 hour so apps and pages do not hit the API on every view.
+    payload = build_app_config()
+    body = json.dumps(payload, separators=(",", ":"), sort_keys=True, default=str)
+    etag = '"' + hashlib.sha256(body.encode("utf-8")).hexdigest()[:32] + '"'
+    headers = {"Cache-Control": "public, max-age=3600", "ETag": etag}
+    inm = request.headers.get("if-none-match", "")
+    if inm and etag in [t.strip() for t in inm.split(",")]:
+        return Response(status_code=304, headers=headers)
+    return Response(content=body, media_type="application/json", headers=headers)
 
 
 # ---------------------------------------------------------------- admin panel
@@ -1295,6 +1403,23 @@ def admin_ads_status(db: Session | None = None) -> dict:
         "waiting_for": max(0, cfg["min_shops"] - cfg["active_shops"]) if mode == "auto" else 0,
         "has_ad_units": any(sl["unit_id"] for sl in slots),
         "provider": cfg["provider"],
+        "gam_slots": {
+            name: {
+                "network": "gam",
+                "gam_path": cfg["slots"][name].get("gam_path", ""),
+                "gam_size": cfg["slots"][name].get("gam_size", GAM_DEFAULT_SIZE[name]),
+                "enabled": bool(cfg["slots"][name].get("enabled")),
+            }
+            for name in GAM_SLOTS
+        },
+        "gam_sizes": list(GAM_SIZES),
+        "website_slots": {
+            name: {
+                "enabled": bool(cfg["slots"][name]["enabled"]),
+                "unit_id": cfg["slots"][name]["unit_id"],
+            }
+            for name in ("website_pages", "website_download", "website_midpage", "website_help", "website_shop_page", "website_templates")
+        },
     }
 
 
@@ -1383,6 +1508,7 @@ def admin_overview(admin_email: str = Depends(require_admin), s: Session = Depen
         "ads_status": admin_ads_status(s),
         "shops": shops,
         "suggestions": suggestions,
+        "top_referrers": _top_referrers(s),
     }
 
 
@@ -1392,6 +1518,7 @@ class AdsPatchIn(BaseModel):
     enabled: bool | None = None
     min_shops: int | None = Field(default=None, ge=0, le=100000)
     provider: str | None = Field(default=None, max_length=40)
+    slots: dict[str, dict] | None = None
 
     @field_validator("provider")
     @classmethod
@@ -1413,9 +1540,29 @@ def admin_patch_ads(body: AdsPatchIn, _admin: str = Depends(require_admin), s: S
         _setting_set(s, "ads.min_shops", body.min_shops)
     if "provider" in fields:
         _setting_set(s, "ads.provider", body.provider)
+    if "slots" in fields and body.slots is not None:
+        for name, raw in body.slots.items():
+            if name not in GAM_SLOTS or not isinstance(raw, dict):
+                raise HTTPException(status_code=422, detail="Only desktop and TV queue slots can use Google Ad Manager.")
+            if "network" in raw and raw["network"] is not None and str(raw["network"]).strip().lower() != "gam":
+                raise HTTPException(status_code=422, detail="Desktop and TV queue slots can only use Google Ad Manager, never AdSense.")
+            current = _setting_get(s, f"ads.gam.{name}")
+            current = dict(current) if isinstance(current, dict) else {}
+            if "gam_path" in raw and raw["gam_path"] is not None:
+                path = str(raw["gam_path"]).strip()
+                if path and not gam_path_ok(path):
+                    raise HTTPException(status_code=422, detail="Ad unit path must look like /1234567/printhub_sidebar.")
+                current["gam_path"] = path
+            if "gam_size" in raw and raw["gam_size"] is not None:
+                size = str(raw["gam_size"]).strip().lower()
+                if size not in GAM_SIZES:
+                    raise HTTPException(status_code=422, detail="Size must be 300x250, 320x50, 468x60 or 728x90.")
+                current["gam_size"] = size
+            _setting_set(s, f"ads.gam.{name}", current)
     s.commit()
     invalidate_platform_config_cache()
-    return admin_ads_status(s)
+    status = admin_ads_status(s)
+    return status
 
 
 
@@ -1740,9 +1887,11 @@ def register(body: RegisterIn, request: Request, s: Session = Depends(db)):
     email = body.email.lower()
     if find_identity(s, "email", email):
         raise HTTPException(409, "Account already exists — sign in, or link it from your profile")
-    user = User(display_name=body.display_name, shop_name=body.shop_name)
+    user = User(display_name=body.display_name, shop_name=body.shop_name, referral_code=_new_referral_code(s))
     user.identities.append(UserIdentity(provider="email", provider_subject=email,
                                         email=email, password_hash=hash_pw(body.password)))
+    if body.referral_code.strip():
+        _apply_referral_code(s, user, body.referral_code, strict=False)
     s.add(user); s.commit(); s.refresh(user)
     return issue_tokens(s, user)
 
@@ -1913,6 +2062,270 @@ def delete_me(user: User = Depends(current_user), s: Session = Depends(db)):
     s.delete(user); s.commit()
     return {"ok": True, "note": "Account deleted. Local documents stay on your computers."}
 
+# ---------------------------------------------------------------- referrals
+_REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+REFERRAL_BADGE_THRESHOLD = 3
+
+
+def _new_referral_code(s: Session) -> str:
+    for _ in range(16):
+        code = "PH" + "".join(secrets.choice(_REF_ALPHABET) for _ in range(6))
+        if not s.scalar(select(User.id).where(User.referral_code == code)):
+            return code
+    return "PH" + secrets.token_hex(4).upper()
+
+
+def _ensure_referral_code(s: Session, user: User) -> str:
+    if user.referral_code:
+        return user.referral_code
+    user.referral_code = _new_referral_code(s)
+    s.commit()
+    s.refresh(user)
+    return user.referral_code
+
+
+def _referral_count(s: Session, user_id: str) -> int:
+    return int(s.scalar(select(func.count(User.id)).where(User.referred_by_user_id == user_id)) or 0)
+
+
+def _top_referrers(s: Session, limit: int = 20) -> list[dict]:
+    rows = s.execute(
+        select(User.referred_by_user_id, func.count(User.id).label("cnt"))
+        .where(User.referred_by_user_id.is_not(None))
+        .group_by(User.referred_by_user_id)
+        .order_by(func.count(User.id).desc())
+        .limit(limit)
+    ).all()
+    if not rows:
+        return []
+    ids = [r[0] for r in rows if r[0]]
+    users_by_id = {u.id: u for u in s.scalars(select(User).where(User.id.in_(ids))).all()}
+    out = []
+    for uid_, cnt in rows:
+        u = users_by_id.get(uid_)
+        if not u:
+            continue
+        c = int(cnt or 0)
+        out.append({
+            "user_id": u.id,
+            "shop_name": u.shop_name or u.display_name or "Shop",
+            "display_name": u.display_name or "",
+            "referral_code": u.referral_code or "",
+            "referral_count": c,
+            "founding_partner": c >= REFERRAL_BADGE_THRESHOLD,
+        })
+    return out
+
+
+class ReferralClaimIn(BaseModel):
+    code: str = Field(min_length=3, max_length=32)
+
+
+def _apply_referral_code(s: Session, user: User, raw_code: str, *, strict: bool) -> bool:
+    code = raw_code.strip().upper()
+    if not code:
+        return False
+    if user.referred_by_user_id:
+        if strict:
+            raise HTTPException(409, "Referral code already recorded for this shop")
+        return False
+    referrer = s.scalar(select(User).where(User.referral_code == code))
+    if not referrer:
+        if strict:
+            raise HTTPException(404, "Referral code not found")
+        return False
+    if referrer.id == user.id:
+        if strict:
+            raise HTTPException(400, "You cannot use your own referral code")
+        return False
+    user.referred_by_user_id = referrer.id
+    return True
+
+
+@app.get("/me/referral")
+def get_my_referral(user: User = Depends(current_user), s: Session = Depends(db)):
+    code = _ensure_referral_code(s, user)
+    cnt = _referral_count(s, user.id)
+    ref_by_code = None
+    if user.referred_by_user_id:
+        ref_user = s.get(User, user.referred_by_user_id)
+        if ref_user:
+            ref_by_code = ref_user.referral_code
+    return {
+        "referral_code": code,
+        "referral_count": cnt,
+        "founding_partner": cnt >= REFERRAL_BADGE_THRESHOLD,
+        "badge_threshold": REFERRAL_BADGE_THRESHOLD,
+        "referred_by_code": ref_by_code,
+    }
+
+
+@app.post("/me/referral/claim")
+def claim_referral(body: ReferralClaimIn, user: User = Depends(current_user), s: Session = Depends(db)):
+    _apply_referral_code(s, user, body.code, strict=True)
+    s.commit()
+    s.refresh(user)
+    return {"ok": True, "referred_by_code": body.code.strip().upper()}
+
+
+# ---------------------------------------------------------------- public shop page (opt-in)
+PUBLIC_SHOP_RESERVED = RESERVED_SLUGS | {
+    "download", "features", "how-it-works", "help", "whats-new", "contact",
+    "privacy", "terms", "login", "register", "templates", "shop", "shops", "s",
+}
+
+
+class PublicShopServiceIn(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=120)
+    price: float = Field(ge=0, le=100000)
+    unit: str = Field(default="page", max_length=40)
+
+
+class PublicShopProfileIn(BaseModel):
+    enabled: bool = False
+    slug: str = Field(default="", max_length=64)
+    display_name: str = Field(default="", max_length=200)
+    address: str = Field(default="", max_length=400)
+    timings: str = Field(default="", max_length=200)
+    phone: str = Field(default="", max_length=40)
+    whatsapp: str = Field(default="", max_length=40)
+    maps_url: str = Field(default="", max_length=500)
+    services: list[PublicShopServiceIn] = Field(default_factory=list, max_length=50)
+    noindex: bool = False
+
+
+def _slugify_shop(name: str) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", (name or "").strip().lower()).strip("-")
+    base = re.sub(r"-{2,}", "-", base)[:48].strip("-")
+    if len(base) < 3 or base in PUBLIC_SHOP_RESERVED:
+        base = f"shop-{secrets.token_hex(3)}"
+    return base
+
+
+def _validate_public_slug(raw: str) -> str:
+    slug = raw.strip().lower()
+    if not SHOP_SLUG_RE.fullmatch(slug) or slug in PUBLIC_SHOP_RESERVED:
+        raise HTTPException(422, "Slug must be 3-64 lowercase letters, numbers, or hyphens and not reserved.")
+    return slug
+
+
+def _sanitize_maps_url(raw: str) -> str:
+    u = raw.strip()
+    if not u:
+        return ""
+    if not (u.startswith("https://") or u.startswith("http://")):
+        raise HTTPException(422, "Google Maps link must start with https:// or http://")
+    return u
+
+
+def _public_shop_dict(prof: PublicShopProfile, bridge_slug: str | None) -> dict:
+    try:
+        services = json.loads(prof.services_json or "[]")
+        if not isinstance(services, list):
+            services = []
+    except Exception:
+        services = []
+    clean_services = []
+    for item in services:
+        if isinstance(item, dict) and item.get("name"):
+            clean_services.append({
+                "id": str(item.get("id") or ""),
+                "name": str(item.get("name") or "")[:120],
+                "price": float(item.get("price") or 0),
+                "unit": str(item.get("unit") or "page")[:40],
+            })
+    return {
+        "slug": prof.slug,
+        "display_name": prof.display_name,
+        "address": prof.address,
+        "timings": prof.timings,
+        "phone": prof.phone,
+        "whatsapp": prof.whatsapp,
+        "maps_url": prof.maps_url,
+        "services": clean_services,
+        "bridge_slug": bridge_slug or "",
+        "noindex": bool(prof.noindex),
+    }
+
+
+@app.get("/me/public-shop")
+def get_my_public_shop(user: User = Depends(current_user), s: Session = Depends(db)):
+    prof = s.scalar(select(PublicShopProfile).where(PublicShopProfile.user_id == user.id))
+    ch = s.scalar(select(BridgeChannel).where(BridgeChannel.user_id == user.id))
+    bridge_slug = ch.slug if ch else ""
+    if not prof:
+        return {
+            "enabled": False,
+            "slug": _slugify_shop(user.shop_name or user.display_name or "my-shop"),
+            "display_name": user.shop_name or "",
+            "address": "",
+            "timings": "",
+            "phone": user.phone or "",
+            "whatsapp": user.phone or "",
+            "maps_url": "",
+            "services": [],
+            "bridge_slug": bridge_slug,
+            "noindex": False,
+        }
+    out = _public_shop_dict(prof, bridge_slug)
+    out["enabled"] = bool(prof.enabled)
+    return out
+
+
+@app.put("/me/public-shop")
+def put_my_public_shop(body: PublicShopProfileIn, user: User = Depends(current_user), s: Session = Depends(db)):
+    prof = s.scalar(select(PublicShopProfile).where(PublicShopProfile.user_id == user.id))
+    slug = _validate_public_slug(body.slug or (prof.slug if prof else _slugify_shop(body.display_name or user.shop_name or "shop")))
+    conflict = s.scalar(select(PublicShopProfile).where(PublicShopProfile.slug == slug, PublicShopProfile.user_id != user.id))
+    if conflict:
+        raise HTTPException(409, "That shop page address is already taken. Try adding your area or city.")
+    maps_url = _sanitize_maps_url(body.maps_url)
+    services_json = json.dumps([sv.model_dump() for sv in body.services], separators=(",", ":"))
+    if not prof:
+        prof = PublicShopProfile(user_id=user.id, slug=slug)
+        s.add(prof)
+    prof.enabled = bool(body.enabled)
+    prof.slug = slug
+    prof.display_name = body.display_name.strip()
+    prof.address = body.address.strip()
+    prof.timings = body.timings.strip()
+    prof.phone = body.phone.strip()
+    prof.whatsapp = body.whatsapp.strip()
+    prof.maps_url = maps_url
+    prof.services_json = services_json
+    prof.noindex = bool(body.noindex)
+    prof.updated_at = now()
+    s.commit()
+    s.refresh(prof)
+    ch = s.scalar(select(BridgeChannel).where(BridgeChannel.user_id == user.id))
+    out = _public_shop_dict(prof, ch.slug if ch else "")
+    out["enabled"] = bool(prof.enabled)
+    return out
+
+
+@app.get("/public/shops/{slug}")
+def get_public_shop(slug: str, request: Request, s: Session = Depends(db)):
+    clean = slug.strip().lower()
+    if not SHOP_SLUG_RE.fullmatch(clean):
+        raise HTTPException(404, "Shop page not found")
+    prof = s.scalar(select(PublicShopProfile).where(PublicShopProfile.slug == clean))
+    if not prof or not prof.enabled:
+        raise HTTPException(404, "Shop page not found")
+    owner = s.get(User, prof.user_id)
+    if owner is not None and (owner.account_status or "active") == "suspended":
+        raise HTTPException(404, "Shop page not found")
+    ch = s.scalar(select(BridgeChannel).where(BridgeChannel.user_id == prof.user_id))
+    payload = _public_shop_dict(prof, ch.slug if ch else "")
+    body = json.dumps(payload, separators=(",", ":"), sort_keys=True)
+    etag = '"' + hashlib.sha256(body.encode("utf-8")).hexdigest()[:32] + '"'
+    headers = {"Cache-Control": "public, max-age=3600", "ETag": etag}
+    inm = request.headers.get("if-none-match", "")
+    if inm and etag in [t.strip() for t in inm.split(",")]:
+        return Response(status_code=304, headers=headers)
+    return Response(content=body, media_type="application/json", headers=headers)
+
+
 
 # ---------------------------------------------------------------- private feedback / contact
 @app.post("/feedback", status_code=201)
@@ -2078,6 +2491,7 @@ class BridgeSession:
         self.last_seen = time.monotonic()
         self.send_lock = asyncio.Lock()
         self.pending: dict[str, asyncio.Future] = {}
+        self.job_statuses: dict[str, dict] = {}
 
 
 class BridgeHub:
@@ -2281,6 +2695,31 @@ async def bridge_ws(websocket: WebSocket):
                 fut = session.pending.pop(up_id, None)
                 if fut and not fut.done():
                     fut.set_result({"ok": False, "error": str(msg.get("error") or "Upload rejected by shop")})
+            elif ty == "job_statuses":
+                raw_jobs = msg.get("jobs")
+                if isinstance(raw_jobs, dict):
+                    cleaned: dict[str, dict] = {}
+                    for k, v in list(raw_jobs.items())[:120]:
+                        if isinstance(k, str) and isinstance(v, dict):
+                            cleaned[k[:32]] = {
+                                "status": str(v.get("status") or "")[:24],
+                                "tokenNumber": v.get("tokenNumber"),
+                            }
+                    session.job_statuses = cleaned
+            elif ty == "reprint_ack":
+                req_id = str(msg.get("id") or "")
+                fut = session.pending.pop(req_id, None)
+                if fut and not fut.done():
+                    fut.set_result({"ok": True, "token": str(msg.get("token") or ""), "reprinted": True})
+            elif ty == "reprint_err":
+                req_id = str(msg.get("id") or "")
+                fut = session.pending.pop(req_id, None)
+                if fut and not fut.done():
+                    fut.set_result({
+                        "ok": False,
+                        "expired": bool(msg.get("expired")),
+                        "error": str(msg.get("error") or "Could not reprint"),
+                    })
     except WebSocketDisconnect:
         pass
     except Exception as exc:
@@ -2356,6 +2795,8 @@ def _bridge_customer_config(s: Session, ch: BridgeChannel) -> dict:
     sample = bool(platform_config(s).get("sample_ads_preview", False))
     raw_adp = str(b.get("autoDeletePolicy") or "off").strip().lower()
     auto_delete_policy = raw_adp if raw_adp in ("off", "1h", "6h", "eod") else "off"
+    raw_lang = str(b.get("shopLanguage") or "en").strip().lower().split("-")[0]
+    shop_language = raw_lang if raw_lang in ("en", "hi", "te", "ta", "kn", "ml", "mr", "bn") else "en"
     return {
         "shopName": ch.shop_name or "Print Shop",
         "qrTagline": str(b.get("qrTagline") or "")[:200],
@@ -2374,13 +2815,29 @@ def _bridge_customer_config(s: Session, ch: BridgeChannel) -> dict:
         "merchantQrDataUrl": merchant_qr if upi_enabled else "",
         "sampleAdsEnabled": bool(sample),
         "autoDeletePolicy": auto_delete_policy,
+        "shopLanguage": shop_language,
         "adsEnabled": ads_enabled,
         "ads": {
             "adsEnabled": ads_enabled,
+            "shopAdsEnabled": bool(shop_ads),
+            "interstitialEnabled": bool(
+                app_cfg.get("ads_enabled") and shop_ads
+                and ((app_cfg.get("slots") or {}).get("customer_waiting_video") or {}).get("enabled")
+            ),
             "transparencyNote": str(app_cfg.get("transparency_note") or ""),
             "slots": app_cfg.get("slots") or {},
+            "websiteUrl": _customer_website_url(),
         },
     }
+
+
+def _customer_website_url() -> str:
+    raw = (os.environ.get("PRINTHUB_WEBSITE_URL", "").strip()
+           or os.environ.get("VITE_WEBSITE_URL", "").strip()
+           or "https://printhub.app").rstrip("/")
+    if not (raw.lower().startswith("https://") or raw.lower().startswith("http://")):
+        return "https://printhub.app"
+    return raw
 
 
 def _js(v) -> str:
@@ -2405,7 +2862,7 @@ def _render_bridge_customer_html(s: Session, ch: BridgeChannel, sess, online: bo
         "let SHOP_SERVICES=" + _js(cfg["services"])
         + f";let SHOP_FEATURED_COUNT={cfg['featuredServiceCount']};let SHOP_MODE="
         + ("true" if cfg["shopMode"] else "false")
-        + ";let AUTO_DELETE_POLICY=" + _js(cfg["autoDeletePolicy"]) + ";"
+        + ";let AUTO_DELETE_POLICY=" + _js(cfg["autoDeletePolicy"]) + ";let SHOP_LANG=" + _js(cfg["shopLanguage"]) + ";"
     )
     ads_js = (
         "const ADS_CFG=" + _js(cfg["ads"]) + ";let SAMPLE_ADS="
@@ -2420,6 +2877,7 @@ def _render_bridge_customer_html(s: Session, ch: BridgeChannel, sess, online: bo
         "upiPayEnabled": cfg["upiPayEnabled"],
         "upiId": cfg["upiId"],
         "merchantQrDataUrl": cfg["merchantQrDataUrl"],
+        "shopLanguage": cfg["shopLanguage"],
     }
     page = (
         _bridge_page_template()
@@ -2435,7 +2893,7 @@ def _render_bridge_customer_html(s: Session, ch: BridgeChannel, sess, online: bo
     if cfg["upiPayEnabled"]:
         page = page.replace('id="payTag">Pay at the counter<', 'id="payTag">Pay by UPI or at the counter<')
     if not online:
-        page = page.replace("<i></i>Connected to shop</span>", '<i></i>Shop offline</span>')
+        page = page.replace('<span id="connDotText">Connected to shop</span>', '<span id="connDotText">Shop offline</span>')
         page = page.replace('id="offlineNote" role="status">', 'id="offlineNote" role="status">Shop is currently offline. ')
         page = page.replace('class="offline-note hidden" id="offlineNote"', 'class="offline-note" id="offlineNote"')
     return page
@@ -2488,22 +2946,71 @@ def _sample_ad_response(range_header: str | None) -> Response:
 
 
 @app.get("/b/{slug}/status")
-def bridge_shop_status(slug: str, s: Session = Depends(db)):
+def bridge_shop_status(slug: str, ref: str = "", s: Session = Depends(db)):
     ch = s.scalar(select(BridgeChannel).where(BridgeChannel.slug == slug))
     if not ch:
         raise HTTPException(404, "Print shop not found")
     sess = bridge_hub.get_session(slug)
     online = sess is not None and sess.ecdh_public_jwk is not None and not _bridge_blocked(s, ch)
     cfg = _bridge_customer_config(s, ch)
-    cfg.pop("ads", None)
+    ads = cfg.pop("ads", None)
+    job_info = None
+    if online and sess and ref.strip():
+        job_info = sess.job_statuses.get(ref.strip()[:32])
     return {
+        "ads": ads,
         "slug": ch.slug,
         "shop_name": ch.shop_name,
         "online": online,
         "max_upload_bytes": ch.max_upload_bytes,
         "ecdhPublicJwk": sess.ecdh_public_jwk if online and sess else None,
         "config": cfg,
+        "job": job_info,
     }
+
+
+class BridgeReprintIn(BaseModel):
+    originalToken: str = Field(min_length=2, max_length=40)
+    customerName: str = Field(default="", max_length=120)
+    options: dict = Field(default_factory=dict)
+    addons: list = Field(default_factory=list, max_length=30)
+
+
+@app.post("/b/{slug}/reprint")
+async def bridge_reprint(slug: str, body: BridgeReprintIn, request: Request, s: Session = Depends(db)):
+    ip = client_ip(request)
+    enforce_rate_limit(f"reprint:{ip}", limit=20, window_seconds=300)
+    ch = s.scalar(select(BridgeChannel).where(BridgeChannel.slug == slug))
+    if not ch:
+        raise HTTPException(404, "Print shop not found")
+    sess = bridge_hub.get_session(slug)
+    if not sess or not sess.ecdh_public_jwk or _bridge_blocked(s, ch):
+        raise HTTPException(503, "Shop computer is offline")
+    req_id = uid()
+    fut = sess.loop.create_future()
+    sess.pending[req_id] = fut
+    try:
+        async with sess.send_lock:
+            await sess.websocket.send_json({
+                "type": "reprint",
+                "id": req_id,
+                "originalToken": body.originalToken.strip()[:32],
+                "customerName": body.customerName.strip()[:120],
+                "options": body.options,
+                "addons": body.addons,
+            })
+        res = await asyncio.wait_for(fut, timeout=12.0)
+    except asyncio.TimeoutError:
+        sess.pending.pop(req_id, None)
+        raise HTTPException(504, "Shop computer did not respond in time")
+    except Exception:
+        sess.pending.pop(req_id, None)
+        raise HTTPException(502, "Could not reach shop computer")
+    if res.get("ok"):
+        return {"ok": True, "token": res.get("token", ""), "reprinted": True}
+    if res.get("expired"):
+        return JSONResponse({"ok": False, "expired": True, "error": res.get("error", "File auto-deleted")}, status_code=410)
+    raise HTTPException(400, res.get("error", "Reprint failed"))
 
 
 def _bridge_blocked(s: Session, ch: BridgeChannel) -> bool:

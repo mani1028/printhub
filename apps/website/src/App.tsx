@@ -1,5 +1,5 @@
 import { Menu, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { TITLES } from "./content";
 import { Link } from "./Link";
 import { AdSlot } from "./components/AdSlot";
@@ -14,16 +14,23 @@ import {
 import { Contact } from "./pages/Contact";
 import { DownloadPage } from "./pages/Download";
 import { Features } from "./pages/Features";
+import { HelpGuidePage, HelpIndex, WhatsNew } from "./pages/Help";
 import { Home } from "./pages/Home";
 import { HowItWorks } from "./pages/HowItWorks";
 import { Privacy, Terms } from "./pages/Legal";
 import { NotFound } from "./pages/NotFound";
+
+// Free document templates load only when a /templates page is opened.
+const TemplatesIndex = lazy(() => import("./pages/Templates").then((m) => ({ default: m.TemplatesIndex })));
+const TemplateDetail = lazy(() => import("./pages/Templates").then((m) => ({ default: m.TemplateDetail })));
+const ShopPage = lazy(() => import("./pages/ShopPage").then((m) => ({ default: m.ShopPage })));
 import { usePath } from "./route";
 
 const NAV = [
   ["/", "Home"],
   ["/features", "Features"],
   ["/how-it-works", "How it works"],
+  ["/templates", "Templates"],
   ["/download", "Download"],
   ["/contact", "Contact"],
 ] as const;
@@ -210,11 +217,17 @@ function ResetPasswordPage() {
   );
 }
 
-function Page({ path }: { path: string }) {
-  if (path === "/") return <Home />;
-  if (path === "/features") return <Features />;
+function Page({ path, appConfig }: { path: string; appConfig: AppRemoteConfig }) {
+  if (path === "/") return <Home config={appConfig} />;
+  if (path === "/features") return <Features config={appConfig} />;
   if (path === "/how-it-works") return <HowItWorks />;
-  if (path === "/download") return <DownloadPage />;
+  if (path === "/download") return <DownloadPage config={appConfig} />;
+  if (path === "/whats-new") return <WhatsNew config={appConfig} />;
+  if (path === "/help") return <HelpIndex config={appConfig} />;
+  if (path.startsWith("/help/")) return <HelpGuidePage slug={path.slice("/help/".length)} config={appConfig} />;
+  if (path === "/templates") return <Suspense fallback={null}><TemplatesIndex /></Suspense>;
+  if (path.startsWith("/templates/")) return <Suspense fallback={null}><TemplateDetail slug={path.slice("/templates/".length)} /></Suspense>;
+  if (path.startsWith("/s/")) return <Suspense fallback={null}><ShopPage slug={path.slice("/s/".length)} config={appConfig} /></Suspense>;
   if (path === "/contact") return <Contact />;
   if (path === "/privacy") return <Privacy />;
   if (path === "/terms") return <Terms />;
@@ -230,15 +243,26 @@ export default function App() {
   const [appConfig, setAppConfig] = useState<AppRemoteConfig>(DEFAULT_APP_CONFIG);
   useEffect(() => {
     let ok = true;
+    // Help Center and What's new are static pages: never call the API from them.
+    if (path === "/help" || path.startsWith("/help/") || path === "/whats-new") return;
+    // Template pages read the same cached ad config themselves (inside their lazy chunk).
+    if (path === "/templates" || path.startsWith("/templates/")) return;
     void fetchAppConfig().then((c) => { if (ok) setAppConfig(c); });
     return () => { ok = false; };
-  }, []);
+  }, [path]);
 
   useEffect(() => {
     if (path === "/reset-password") {
       document.title = "Reset password — PrintHub";
     } else if (path === "/login" || path === "/register" || path === "/dashboard") {
       document.title = "Download desktop app — PrintHub";
+    } else if (path.startsWith("/help/")) {
+      document.title = "Help guide — PrintHub";
+    } else if (path.startsWith("/s/")) {
+      return;
+    } else if (path === "/templates" || path.startsWith("/templates/")) {
+      // Title and meta description are set by the template page itself.
+      return;
     } else {
       document.title = TITLES[path] ?? "Page not found — PrintHub";
     }
@@ -249,7 +273,7 @@ export default function App() {
       <a className="skip-link" href="#main-content">Skip to content</a>
       <SiteNav path={path} />
       <div id="main-content">
-        <Page path={path} />
+        <Page path={path} appConfig={appConfig} />
       </div>
       <AdSlot slot="website_pages" config={appConfig} />
       <footer className="site-footer">
@@ -272,6 +296,9 @@ export default function App() {
             <div>
               <p className="footer-label">Support</p>
               <Link to="/contact">Contact</Link>
+              <Link to="/help">Help Center</Link>
+              <Link to="/whats-new">What&apos;s new</Link>
+              <Link to="/templates">Templates</Link>
               <Link to="/reset-password">Reset password</Link>
             </div>
             <div>

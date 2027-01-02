@@ -105,7 +105,7 @@ export function Contact() {
         <aside className="contact-side">
           <h2>Before you install</h2>
           <p>Windows 10 or 11, or macOS on Apple Silicon or Intel. The printer must already be installed on that computer.</p>
-          <p>Customers scan your permanent counter QR from any phone on mobile data or Wi-Fi. Files are encrypted end-to-end straight to your shop PC and never stored in the cloud.</p>
+          <p>Customers scan your permanent counter QR from any phone with internet. Files are encrypted end-to-end straight to your shop PC and never stored in the cloud.</p>
           <h2>Other ways in</h2>
           <ul>
             <li><Link to="/download" className="text-link">Open downloads</Link></li>

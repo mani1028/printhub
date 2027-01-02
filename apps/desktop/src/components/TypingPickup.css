@@ -1,0 +1,103 @@
+.tp-form { margin-top: 14px; }
+.tp-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.tp-note { margin: 0; }
+.tp-time { max-width: 180px; }
+.tp-inline { display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
+.tp-select, .tp-input {
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid var(--border, #dce3eb);
+  border-radius: 8px;
+  background: var(--bg, var(--surface, #fff));
+  color: var(--text, #172337);
+  font: inherit;
+  font-size: 13px;
+  min-width: 0;
+}
+.tp-typing {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--primary, #6366f1);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  color: var(--text, #172337);
+}
+.tp-typing-head, .tp-typing-foot, .tp-pickups-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tp-typing-controls { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 8px; }
+.tp-typing-controls .tp-input { width: 100%; }
+.tp-chips, .tp-actions, .tp-row-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tp-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #dce3eb);
+  background: transparent;
+  color: var(--text, #172337);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.tp-chip.on {
+  background: var(--primary-soft, #e0e7ff);
+  border-color: var(--primary, #6366f1);
+  color: var(--text, #172337);
+  font-weight: 600;
+}
+.tp-pickups { margin-top: 4px; }
+.tp-pickups-head { margin-bottom: 14px; }
+.tp-pickups-head h2 { margin: 0 0 3px; font-size: 18px; }
+.tp-pickups-head p { margin: 0; }
+.tp-search { width: 220px; }
+.tp-table-wrap { width: 100%; overflow-x: auto; }
+.tp-table { width: 100%; }
+.tp-table th, .tp-table td { padding: 10px 8px; text-align: left; vertical-align: middle; }
+.tp-token { white-space: nowrap; }
+.tp-item { min-width: 130px; max-width: 230px; overflow-wrap: anywhere; }
+.tp-row-actions { min-width: 230px; }
+.tp-age { display: inline-block; white-space: nowrap; font-size: 12.5px; }
+.tp-age.old { color: #b45309; font-weight: 600; }
+.tp-khata { display: inline-flex; }
+.tp-count { font-weight: 700; }
+.request-tabs .tp-pickup-chip .tp-count {
+  background: var(--primary-soft, #e0e7ff);
+  color: var(--text, #172337);
+}
+.tp-empty { padding: 28px 8px; text-align: center; }
+.tp-bulk-list { max-height: 60vh; overflow-y: auto; }
+.tp-bulk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border, #dce3eb);
+}
+.tp-bulk-info { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 6px; }
+.tp-bulk-info .tp-input { max-width: 220px; }
+.tp-bulk-message { flex: 1 0 100%; order: 2; box-sizing: border-box; width: 100%; }
+.tp-bulk-row > .tp-actions { order: 3; }
+.tp-bulk-row > [role="alert"] { order: 4; width: 100%; margin: 0; }
+.tp-reminder { bottom: 88px; z-index: 899; }
+html.dark .tp-age.old { color: #fbbf24; }
+html.dark .tp-chip.on { background: rgba(99, 102, 241, 0.25); }
+@media (max-width: 760px) {
+  .tp-grid-3 { grid-template-columns: 1fr; }
+  .tp-search { width: 100%; }
+}
+
+.tp-pickups-head .tp-actions { flex: 1 1 480px; justify-content: flex-end; flex-wrap: nowrap; }
+.tp-pickups-head input.tp-search:not([hidden]) { width: 230px; flex: 0 1 230px; min-height: 36px; padding: 5px 10px; }
+.tp-pickups-head select.tp-select:not([hidden]) { width: 170px; flex: 0 1 170px; min-height: 36px; padding-top: 5px; padding-bottom: 5px; background-image: none; }
+.tp-select:not([hidden]) { background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 28px; }
+.tp-typing { margin: 0; }
+.tp-settings-desc { margin: 0; color: var(--muted); font-size: 13px; font-weight: 400; }
+@media (max-width: 1000px) { .tp-pickups-head .tp-actions { flex-wrap: wrap; justify-content: flex-start; } }

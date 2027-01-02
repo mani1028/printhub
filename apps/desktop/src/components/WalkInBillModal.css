@@ -1,0 +1,55 @@
+.modal-wide:has(.walkin-grid) { width: min(1160px, calc(100vw - 32px)); max-width: 1160px; }
+.walkin-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.walkin-left, .walkin-right { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.walkin-left > .btn { align-self: flex-start; }
+.walkin-search { display: flex; align-items: center; gap: 8px; }
+.walkin-grid input:not(.tp-input):not([hidden]) { min-height: 34px; padding: 5px 9px; font-size: 13px; }
+.walkin-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.walkin-tile-wrap { min-width: 0; }
+.walkin-tile {
+  width: 100%; min-height: 58px; padding: 8px 10px;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface, #fff); color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.walkin-tile:hover, .walkin-tile.on { border-color: var(--primary); background: var(--primary-soft, #e0e7ff); }
+.walkin-tile-name { font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+.walkin-tile-price { font-size: 12px; color: var(--muted); }
+.walkin-variants { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.walkin-var-chip { padding: 4px 7px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; }
+.walkin-custom { display: grid; grid-template-columns: minmax(0, 1fr) 80px auto; gap: 6px; }
+.walkin-items { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }
+.walkin-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.walkin-item.active { border-color: var(--primary); }
+.walkin-item-main { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.walkin-item-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.walkin-stepper { display: inline-flex; align-items: center; gap: 3px; }
+.walkin-stepper button, .walkin-del { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 30px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); cursor: pointer; }
+.walkin-grid .walkin-stepper input:not([hidden]) { width: 52px; padding: 3px 4px; text-align: center; }
+.walkin-grid .walkin-price-input:not([hidden]) { width: 76px; padding: 3px 6px; }
+.walkin-item-end { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.walkin-empty { padding: 24px 12px; border: 1px dashed var(--border); border-radius: 10px; text-align: center; }
+.walkin-total-bar { display: flex; justify-content: space-between; padding: 10px 2px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: 16px; }
+.walkin-cust-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.walkin-pay-section { display: flex; flex-direction: column; gap: 7px; }
+.walkin-pay-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.walkin-pay-pill { display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); cursor: pointer; font: inherit; font-size: 13px; }
+.walkin-pay-pill.on { border-color: var(--primary); background: var(--primary-soft, #e0e7ff); font-weight: 600; }
+.walkin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.walkin-err { color: #dc2626; margin: 0; font-size: 13px; }
+.walkin-hints { margin: 0; font-size: 12px; }
+.walkin-upi-inner { display: flex; align-items: center; gap: 10px; }
+.walkin-upi-qr { width: 112px; height: 112px; object-fit: contain; }
+@media (max-width: 760px) {
+ .walkin-grid { grid-template-columns: 1fr; }
+ .walkin-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.walkin-grid .walkin-item-controls input.walkin-price-input:not(.settings-input):not([hidden]) {
+  width: 76px;
+  flex: 0 0 76px;
+  padding: 3px 6px;
+}
+.walkin-grid .walkin-item-controls .walkin-stepper input:not(.settings-input):not([hidden]) {
+  width: 52px;
+  flex: 0 0 52px;
+}

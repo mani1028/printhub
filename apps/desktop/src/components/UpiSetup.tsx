@@ -1,3 +1,4 @@
+import { useI18n } from "../i18n";
 import { CheckCircle2, FlaskConical, ImagePlus, Info, QrCode, Trash2 } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
@@ -8,7 +9,7 @@ import { Modal } from "./Modal";
 
 type Note = { kind: "ok" | "warn" | "err"; text: string; detail?: string };
 
-/** Shop UPI ID + Test ₹1 QR + Merchant QR upload (Settings → Billing & Payments). */
+/** Shop UPI ID + {t("settings.testUpiQr")} + Merchant QR upload (Settings → Billing & Payments). */
 export function UpiSetup({
 	settings,
 	patch,
@@ -18,6 +19,7 @@ export function UpiSetup({
 	patch: (p: Partial<Settings>) => void;
 	flash: (m: string) => void;
 }) {
+	const { t } = useI18n();
 	const fileRef = useRef<HTMLInputElement>(null);
 	const [busy, setBusy] = useState(false);
 	const [note, setNote] = useState<Note | null>(null);
@@ -93,13 +95,13 @@ export function UpiSetup({
 	return (
 		<div className="upi-setup">
 			<div className="st-field">
-				<label htmlFor="upi-id">Shop UPI ID</label>
+				<label htmlFor="upi-id">{t("settings.shopUpiId")}</label>
 				<div className="upi-id-row">
 					<input
 						id="upi-id"
 						className="ui-input"
 						value={upiId}
-						placeholder="yourshop@upi or paytmqr...@paytm"
+						placeholder={t("settings.upiIdPh")}
 						autoCapitalize="off"
 						autoCorrect="off"
 						spellCheck={false}
@@ -112,15 +114,14 @@ export function UpiSetup({
 						onClick={() => setTestOpen(true)}
 						title={idOk ? "Show a ₹1 test QR" : "Enter a valid UPI ID first"}
 					>
-						<FlaskConical size={16} aria-hidden /> Test ₹1 QR
-					</button>
+						<FlaskConical size={16} aria-hidden />{t("settings.testUpiQr")}</button>
 				</div>
 				{upiId.trim() ? (
 					<p className={"upi-hint " + (check.valid ? (trusted ? "is-ok" : "is-warn") : "is-err")} role="status">
 						{(trusted ? "✓ " : "") + statusText}
 					</p>
 				) : (
-					<p className="upi-hint">Used for receipts and customer UPI payments. Long merchant IDs? Upload your QR below instead of typing.</p>
+					<p className="upi-hint">{t("settings.upiIdHint")}</p>
 				)}
 			</div>
 
@@ -128,11 +129,9 @@ export function UpiSetup({
 				<div className="upi-qr-head">
 					<QrCode size={18} aria-hidden />
 					<div>
-						<strong>Merchant QR</strong>
+						<strong>{t("settings.merchantQr")}</strong>
 						<p>
-							Have a PhonePe, Paytm, GPay, or BharatPe standee QR? Upload a photo — Print Hub reads your
-							long merchant UPI ID automatically, or shows your QR directly.
-						</p>
+							{t("settings.merchantQrHint")}</p>
 					</div>
 				</div>
 
@@ -172,7 +171,7 @@ export function UpiSetup({
 					</div>
 				) : (
 					<button type="button" className="btn upi-upload-btn" disabled={busy} onClick={() => fileRef.current?.click()}>
-						<ImagePlus size={16} aria-hidden /> {busy ? "Reading QR…" : "Upload Merchant QR"}
+						<ImagePlus size={16} aria-hidden /> {busy ? "Reading QR…" : t("settings.uploadMerchantQr")}
 					</button>
 				)}
 

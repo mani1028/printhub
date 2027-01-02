@@ -9,6 +9,7 @@ export interface KhataPickerButtonProps {
 	amount: number;
 	token: string;
 	variant?: "request" | "billing";
+	label?: string;
 	onCharge: (accountId: string) => void;
 	onQuickCreateAndCharge: (input: { name: string; phone?: string }) => void;
 }
@@ -19,6 +20,7 @@ export function KhataPickerButton({
 	amount,
 	token,
 	variant = "request",
+	label,
 	onCharge,
 	onQuickCreateAndCharge,
 }: KhataPickerButtonProps) {
@@ -81,11 +83,11 @@ export function KhataPickerButton({
 				className={variant === "billing" ? "btn small secondary khata-trigger-btn" : "request-pay-btn khata"}
 				aria-expanded={open}
 				aria-haspopup="dialog"
-				aria-label={"Charge " + fmtRupee(amount) + " to Khata for " + token}
+				aria-label={label ? label + " · " + token : "Charge " + fmtRupee(amount) + " to Khata for " + token}
 				onClick={handleToggle}
 			>
 				<BookUser size={13} aria-hidden="true" />
-				<span>Khata</span>
+				<span>{label ?? "Khata"}</span>
 			</button>
 			{open && (
 				<div className="khata-popover" role="dialog" aria-label={"Charge " + token + " to Khata"}>

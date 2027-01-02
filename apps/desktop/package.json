@@ -9,11 +9,16 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:dev:test": "sh -c 'set -a && . ./env.test-server && set +a && tauri dev'",
     "tauri:build": "tauri build"
   },
   "dependencies": {
     "@fontsource-variable/outfit": "^5.3.1",
+    "@fontsource/noto-sans-bengali": "^6.0.1",
+    "@fontsource/noto-sans-devanagari": "^6.0.1",
+    "@fontsource/noto-sans-kannada": "^6.0.1",
+    "@fontsource/noto-sans-malayalam": "^6.0.1",
+    "@fontsource/noto-sans-tamil": "^6.0.1",
+    "@fontsource/noto-sans-telugu": "^6.0.1",
     "@tauri-apps/api": "^2.0.0",
     "jsqr": "^1.4.0",
     "lucide-react": "^1.94.0",

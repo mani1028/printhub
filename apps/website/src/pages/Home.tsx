@@ -11,6 +11,8 @@ import {
 import { HeroField } from "../HeroField";
 import { Link } from "../Link";
 import { FAQ, HOME_FEATURES, STEPS } from "../content";
+import { AdSlot } from "../components/AdSlot";
+import type { AppRemoteConfig } from "../lib/api";
 
 const STRIP = [
   [QrCode, "QR upload", "Scan and send"],
@@ -19,7 +21,7 @@ const STRIP = [
   [Wifi, "Mobile data or Wi-Fi", "Always-on shop link"],
 ] as const;
 
-export function Home() {
+export function Home({ config }: { config?: AppRemoteConfig }) {
   return (
     <main>
       <section className="hero-landing" aria-labelledby="hero-title">
@@ -117,6 +119,8 @@ export function Home() {
             </p>
           </div>
         </section>
+
+        {config && <AdSlot slot="website_midpage" config={config} className="web-ad-midpage" />}
 
         <section className="mk-section mk-section-soft" aria-labelledby="steps-title">
           <div className="mk-container">

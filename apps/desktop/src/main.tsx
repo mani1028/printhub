@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { I18nProvider } from "./i18n";
 import "./styles.css";
 
 function LaunchComplete() {
@@ -12,8 +13,6 @@ function LaunchComplete() {
 			launch.remove();
 			return;
 		}
-		// Immediately make the app interactive (pointer-events: none via .leaving)
-		// and remove the splash node after a brief 150ms fade-out.
 		launch.classList.add("leaving");
 		const timer = window.setTimeout(() => launch.remove(), 160);
 		return () => clearTimeout(timer);
@@ -24,7 +23,9 @@ function LaunchComplete() {
 createRoot(document.getElementById("root")!).render(
 	<React.StrictMode>
 		<ErrorBoundary>
-			<App />
+			<I18nProvider>
+				<App />
+			</I18nProvider>
 		</ErrorBoundary>
 		<LaunchComplete />
 	</React.StrictMode>,

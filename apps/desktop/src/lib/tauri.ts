@@ -39,6 +39,8 @@ export type CustomerUpload = {
 	dataBase64: string;
 	/** Shop-priced finishing add-ons the customer picked (Spiral binding, Lamination, ...). */
 	addons?: CustomerAddon[];
+	/** Original token when created via customer "Print again from history". */
+	reprintOf?: string;
 };
 export type CustomerAddon = {
 	id: string;
@@ -70,7 +72,10 @@ export type QrLiveConfig = {
 	sampleAdsPreview?: boolean;
 	/** Auto-delete privacy timer policy ("off" | "1h" | "6h" | "eod"). */
 	autoDeletePolicy?: AutoDeletePolicy;
+	shopLanguage?: string;
 	services: { id: string; name: string; hint: string; unit: string; price: number; featured?: boolean; variants?: { label: string; price: number }[] }[];
+	/** Ads config (GET /config/app subset) for the TV queue display idle sponsor strip. */
+	adsConfigJson?: string;
 	/** Token queue display customization synced to the local /queue board. */
 	queueDisplay?: {
 		enabled: boolean;
@@ -261,6 +266,10 @@ export const getAutoDeleteStatus = () =>
 	call<AutoDeleteStatus>("get_auto_delete_status");
 export const openLocalUrl = (url: string) =>
 	call<void>("open_local_url", { url });
+export const openExternalUrl = (url: string) =>
+	inTauri
+		? call<void>("open_external_url", { url })
+		: Promise.resolve(void window.open(url, "_blank", "noopener,noreferrer"));
 export const takeCustomerUploads = (retentionDays?: number) =>
 	call<CustomerUpload[]>("take_customer_uploads", {
 		retentionDays: retentionDays ?? 1,

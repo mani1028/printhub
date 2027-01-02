@@ -1,3 +1,4 @@
+import { translate, useI18n } from "../i18n";
 import { useState, type FormEvent } from "react";
 import { Lightbulb, Lock, Printer, Wrench, CheckCircle2 } from "lucide-react";
 import { Modal } from "../components/Modal";
@@ -25,6 +26,7 @@ export function Suggestions({
 	ownerName: string;
 	email: string;
 }) {
+	const { t } = useI18n();
 	const initial: SuggestionDraft = {
 		kind: "Suggestion",
 		title: "",
@@ -102,8 +104,8 @@ export function Suggestions({
 		: [...KIND_OPTIONS, { value: draft.kind, label: draft.kind }];
 	return (
 		<PageWrap
-			title="Suggestions"
-			sub="Share an idea, report a printer bug, or ask for a counter tool. Notes are sent privately to the PrintHub team — never posted publicly."
+			title={t("suggestions.title")}
+			sub={t("suggestions.intro")}
 		>
 			<div className="suggest-layout">
 				<form
@@ -112,7 +114,7 @@ export function Suggestions({
 					noValidate
 				>
 					<div className="field">
-						<span className="suggest-label" id="suggest-kind-label">Type</span>
+						<span className="suggest-label" id="suggest-kind-label">{t("suggestions.type")}</span>
 						<div
 							className="suggest-seg"
 							role="radiogroup"
@@ -142,13 +144,13 @@ export function Suggestions({
 						)}
 					</div>
 					<div className="field">
-						<label htmlFor="suggest-title">Short title</label>
+						<label htmlFor="suggest-title">{t("suggestions.titleLabel")}</label>
 						<input
 							id="suggest-title"
 							maxLength={80}
 							value={draft.title}
 							onChange={(e) => set("title", e.target.value)}
-							placeholder="e.g. Quick reprint button on counter queue"
+							placeholder={t("suggestions.titlePh")}
 							aria-invalid={Boolean(errors.title)}
 							aria-describedby={errors.title ? "suggest-title-error" : undefined}
 						/>
@@ -160,7 +162,7 @@ export function Suggestions({
 					</div>
 					<div className="field">
 						<div className="suggest-label-row">
-							<label htmlFor="suggest-message">Details</label>
+							<label htmlFor="suggest-message">{t("suggestions.detailsLabel")}</label>
 							<span
 								className={"small suggest-count" + (draft.message.length > 1100 ? " warn" : "")}
 								aria-live="off"
@@ -174,7 +176,7 @@ export function Suggestions({
 							maxLength={1200}
 							value={draft.message}
 							onChange={(e) => set("message", e.target.value)}
-							placeholder="What happened, or what would make your counter faster?"
+							placeholder={t("suggestions.detailsPh")}
 							aria-invalid={Boolean(errors.message)}
 							aria-describedby={
 								errors.message
@@ -183,7 +185,7 @@ export function Suggestions({
 							}
 						/>
 						<span className="small muted" id="suggest-message-hint">
-							12 to 1200 characters.
+							{t("suggestions.charRange")}
 						</span>
 						{errors.message && (
 							<span className="field-error" id="suggest-message-error">
@@ -194,7 +196,7 @@ export function Suggestions({
 					<div className="suggest-pair">
 						<div className="field">
 							<label htmlFor="suggest-name">
-								Your name <span className="muted">(optional)</span>
+								Your name <span className="muted">({t("common.optional")})</span>
 							</label>
 							<input
 								id="suggest-name"
@@ -213,7 +215,7 @@ export function Suggestions({
 						</div>
 						<div className="field">
 							<label htmlFor="suggest-email">
-								Email <span className="muted">(optional)</span>
+								Email <span className="muted">({t("common.optional")})</span>
 							</label>
 							<input
 								id="suggest-email"
@@ -239,7 +241,7 @@ export function Suggestions({
 					)}
 					<div className="suggest-actions">
 						<p className="small muted suggest-shop">
-							Shop on this note: <strong>{shopName || "—"}</strong>
+							{t("suggestions.shopNote")} <strong>{shopName || "—"}</strong>
 						</p>
 						<button type="submit" className="btn" disabled={busy}>
 							{busy ? "Sending…" : "Send suggestion"}
@@ -255,9 +257,9 @@ export function Suggestions({
 					<div className="suggest-info-badge" aria-hidden="true">
 						<Lock size={20} />
 					</div>
-					<h2 className="card-title">Private feedback</h2>
+					<h2 className="card-title">{t("suggestions.privateTitle")}</h2>
 					<p className="small muted suggest-info-lead">
-						Only the PrintHub team reads your note. Nothing is posted publicly.
+						{t("suggestions.privateDesc")}
 					</p>
 					<ul className="suggest-tips">
 						<li>
@@ -270,13 +272,13 @@ export function Suggestions({
 						<li>
 							<Wrench size={18} aria-hidden="true" />
 							<span>
-								<strong>New counter tool?</strong> Describe your shop workflow, step by step.
+								<strong>{t("suggestions.toolTitle")}</strong> {t("suggestions.toolDesc")}
 							</span>
 						</li>
 						<li>
 							<Lightbulb size={18} aria-hidden="true" />
 							<span>
-								<strong>Want a reply?</strong> Add your email — it is optional and never shared.
+								<strong>{t("suggestions.replyTitle")}</strong> {t("suggestions.replyDesc")}
 							</span>
 						</li>
 					</ul>

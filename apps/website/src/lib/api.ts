@@ -90,7 +90,15 @@ export const pairThisDevice = async (code: string, name: string, platform: strin
 };
 export const revokeDevice = (id: string) => call(`/devices/${id}`, { method: "DELETE" }, true);
 
-export type AdSlotConfig = { enabled: boolean; format: string; unit_id: string };
+export type AdSlotConfig = {
+  enabled: boolean;
+  format: string;
+  unit_id: string;
+  /** Desktop and TV queue slots only: Google Ad Manager. */
+  network?: "gam";
+  gam_path?: string;
+  gam_size?: string;
+};
 export type AppRemoteConfig = {
   ads_enabled: boolean;
   ads_mode?: "auto" | "forced_on" | "forced_off";
@@ -105,6 +113,16 @@ export type AppRemoteConfig = {
     customer_qr_footer: AdSlotConfig;
     desktop_sidebar_card: AdSlotConfig;
     website_pages: AdSlotConfig;
+  website_download: AdSlotConfig;
+  desktop_update_download: AdSlotConfig;
+  desktop_about_card: AdSlotConfig;
+  queue_display_idle: AdSlotConfig;
+  customer_offline: AdSlotConfig;
+  customer_history: AdSlotConfig;
+  website_midpage: AdSlotConfig;
+  website_help: AdSlotConfig;
+  website_shop_page: AdSlotConfig;
+  website_templates?: AdSlotConfig;
   };
   b2b_sponsors: { name: string; url: string; tagline?: string }[];
 };
@@ -124,23 +142,80 @@ export const DEFAULT_APP_CONFIG: AppRemoteConfig = {
     customer_qr_footer: { enabled: false, format: "320x50", unit_id: "" },
     desktop_sidebar_card: { enabled: false, format: "compact-static", unit_id: "" },
     website_pages: { enabled: false, format: "responsive", unit_id: "" },
+  website_download: { enabled: false, format: "responsive", unit_id: "" },
+  desktop_update_download: { enabled: false, format: "compact", unit_id: "" },
+  desktop_about_card: { enabled: false, format: "compact-static", unit_id: "" },
+  queue_display_idle: { enabled: false, format: "sponsor-strip", unit_id: "" },
+  customer_offline: { enabled: false, format: "300x250", unit_id: "" },
+  customer_history: { enabled: false, format: "compact-static", unit_id: "" },
+  website_midpage: { enabled: false, format: "responsive", unit_id: "" },
+  website_help: { enabled: false, format: "responsive", unit_id: "" },
+  website_shop_page: { enabled: false, format: "responsive", unit_id: "" },
+  website_templates: { enabled: false, format: "responsive", unit_id: "" },
   },
   b2b_sponsors: [],
 };
 
+const APP_CONFIG_CACHE_KEY = "printhub.appConfig.v1";
+const APP_CONFIG_TTL_MS = 60 * 60 * 1000;
+
+function readCachedAppConfig(): AppRemoteConfig | null {
+  try {
+    const raw = localStorage.getItem(APP_CONFIG_CACHE_KEY);
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as { at?: number; config?: AppRemoteConfig };
+    if (!cached || typeof cached.at !== "number" || !cached.config) return null;
+    if (Date.now() - cached.at > APP_CONFIG_TTL_MS) return null;
+    return { ...DEFAULT_APP_CONFIG, ...cached.config, slots: { ...DEFAULT_APP_CONFIG.slots, ...(cached.config.slots ?? {}) } };
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchAppConfig(): Promise<AppRemoteConfig> {
   if (!BASE) return DEFAULT_APP_CONFIG;
+  const cached = readCachedAppConfig();
+  if (cached) return cached;
   try {
     const r = await fetch(BASE + "/config/app", { method: "GET" });
     if (!r.ok) return DEFAULT_APP_CONFIG;
     const d = (await r.json()) as Partial<AppRemoteConfig>;
-    return {
+    const merged: AppRemoteConfig = {
       ...DEFAULT_APP_CONFIG,
       ...d,
       slots: { ...DEFAULT_APP_CONFIG.slots, ...(d.slots ?? {}) },
       b2b_sponsors: Array.isArray(d.b2b_sponsors) ? d.b2b_sponsors : [],
     };
+    try { localStorage.setItem(APP_CONFIG_CACHE_KEY, JSON.stringify({ at: Date.now(), config: merged })); } catch { /* ignore */ }
+    return merged;
   } catch {
     return DEFAULT_APP_CONFIG;
+  }
+}
+
+export const apiBase = BASE;
+
+export type PublicShopView = {
+  slug: string;
+  display_name: string;
+  address: string;
+  timings: string;
+  phone: string;
+  whatsapp: string;
+  maps_url: string;
+  services: { id: string; name: string; price: number; unit: string }[];
+  bridge_slug: string;
+  noindex: boolean;
+};
+
+export async function fetchPublicShop(slug: string): Promise<PublicShopView | null> {
+  try {
+    const r = await fetch((BASE || "") + "/public/shops/" + encodeURIComponent(slug.trim().toLowerCase()), {
+      method: "GET",
+    });
+    if (!r.ok) return null;
+    return (await r.json()) as PublicShopView;
+  } catch {
+    return null;
   }
 }

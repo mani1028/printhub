@@ -1,8 +1,10 @@
+import { useI18n } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import {
 	ArrowRight,
 	CheckCircle2,
 	Download,
+	ExternalLink,
 	RefreshCw,
 	ShieldCheck,
 	Sparkles,
@@ -21,17 +23,29 @@ import {
 	snoozeUpdates,
 	type ReleaseManifest,
 } from "../lib/releaseUpdate";
+import { AdSlot } from "./AdSlot";
+import { openWebsiteUrl, whatsNewUrl } from "../lib/websiteLinks";
+import type { AppRemoteConfig } from "../lib/api";
 
 /* In-app "new release available" popup (lazy-loaded from App.tsx). */
 
 export function ReleaseUpdateModal({
 	manifest,
 	onClose,
+	appConfig,
+	previewAds = false,
 }: {
 	manifest: ReleaseManifest;
 	onClose: () => void;
+	/** Remote ads config (GET /config/app). The download-time slot stays hidden unless enabled. */
+	appConfig?: AppRemoteConfig;
+	previewAds?: boolean;
 }) {
+	const { t } = useI18n();
 	const dialogRef = useRef<HTMLDivElement>(null);
+	// True once the user clicked "Update now". The download is opened first; this only
+	// switches the popup to its "download started" state (never delays the download).
+	const [downloadStarted, setDownloadStarted] = useState(false);
 	const latest = normalizeVersion(manifest.version);
 	const current = normalizeVersion(CURRENT_APP_VERSION);
 	const target = resolveDownloadUrl(manifest);
@@ -53,7 +67,7 @@ export function ReleaseUpdateModal({
 
 	const onUpdate = () => {
 		void openDownloadUrl(target.url);
-		onClose();
+		setDownloadStarted(true);
 	};
 	const onLater = () => {
 		snoozeUpdates();
@@ -96,6 +110,15 @@ export function ReleaseUpdateModal({
 				</div>
 
 				<div className="modal-body ru-body">
+					{downloadStarted && (
+						<div className="ru-started" role="status" aria-live="polite" data-testid="update-download-started">
+							<CheckCircle2 size={20} aria-hidden />
+							<div>
+								<strong>{t("update.startedTitle")}</strong>
+								<span>{target.direct ? t("update.startedBody") : t("update.startedBodyPage")}</span>
+							</div>
+						</div>
+					)}
 					{manifest.notes.length > 0 && (
 						<section className="ru-notes" aria-labelledby="ru-notes-title">
 							<h3 id="ru-notes-title">What&apos;s new</h3>
@@ -109,6 +132,17 @@ export function ReleaseUpdateModal({
 							</ul>
 						</section>
 					)}
+					<p className="ru-whats-new">
+						<a
+							href={whatsNewUrl(latest)}
+							onClick={(e) => {
+								e.preventDefault();
+								void openWebsiteUrl(whatsNewUrl(latest));
+							}}
+						>
+							{t("links.whatsNew")}
+						</a>
+					</p>
 					<p className="ru-safe">
 						<ShieldCheck size={18} aria-hidden />
 						<span>
@@ -129,20 +163,43 @@ export function ReleaseUpdateModal({
 							View download page
 						</a>
 					</p>
+					{downloadStarted && appConfig && (
+						<AdSlot
+							slot="desktop_update_download"
+							config={appConfig}
+							preview={previewAds}
+							className="ru-ad"
+						/>
+					)}
 				</div>
 
 				<div className="modal-foot ru-foot">
-					<div className="ru-foot-secondary">
-						<button type="button" className="btn ghost" onClick={onSkip}>
-							Skip this version
-						</button>
-						<button type="button" className="btn secondary" onClick={onLater}>
-							Remind me later
-						</button>
-					</div>
-					<button type="button" className="btn ru-primary" onClick={onUpdate}>
-						<Download size={16} aria-hidden /> Update now
-					</button>
+					{downloadStarted ? (
+						<>
+							<div className="ru-foot-secondary">
+								<button type="button" className="btn ghost" onClick={onUpdate}>
+									<ExternalLink size={15} aria-hidden /> {t("update.downloadAgain")}
+								</button>
+							</div>
+							<button type="button" className="btn ru-primary" onClick={onClose}>
+								{t("common.close")}
+							</button>
+						</>
+					) : (
+						<>
+							<div className="ru-foot-secondary">
+								<button type="button" className="btn ghost" onClick={onSkip}>
+									Skip this version
+								</button>
+								<button type="button" className="btn secondary" onClick={onLater}>
+									Remind me later
+								</button>
+							</div>
+							<button type="button" className="btn ru-primary" onClick={onUpdate}>
+								<Download size={16} aria-hidden /> Update now
+							</button>
+						</>
+					)}
 				</div>
 			</div>
 		</div>
@@ -151,7 +208,7 @@ export function ReleaseUpdateModal({
 
 export default ReleaseUpdateModal;
 
-/* Settings → Shop & General → compact "App updates" card (under Data & backup). */
+/* Settings → Shop & General → compact "{t("settings.appUpdates")}" card (under Data & backup). */
 
 type CheckState =
 	| { kind: "idle" }
@@ -167,6 +224,7 @@ export function AppUpdatesCard({
 	onOpenRelease: (m: ReleaseManifest) => void;
 	flash?: (m: string) => void;
 }) {
+	const { t } = useI18n();
 	const [state, setState] = useState<CheckState>({ kind: "idle" });
 	const alive = useRef(true);
 	useEffect(() => {
@@ -233,7 +291,7 @@ export function AppUpdatesCard({
 						App updates
 					</h2>
 					<p className="st-card-desc">
-						Current version <strong>v{normalizeVersion(CURRENT_APP_VERSION)}</strong>
+						{t("settings.currentVersion")} <strong>v{normalizeVersion(CURRENT_APP_VERSION)}</strong>
 						{statusText && (
 							<>
 								{" · "}
@@ -257,7 +315,7 @@ export function AppUpdatesCard({
 					onClick={() => void onCheck()}
 				>
 					<RefreshCw size={15} aria-hidden className={state.kind === "checking" ? "ru-spin" : undefined} />
-					{state.kind === "checking" ? "Checking…" : "Check for updates"}
+					{state.kind === "checking" ? "Checking…" : t("settings.checkUpdates")}
 				</button>
 			</div>
 		</section>

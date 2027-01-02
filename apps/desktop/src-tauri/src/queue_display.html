@@ -219,6 +219,15 @@
   .board.no-waiting .print-card { flex: 1 1 0; min-height: 120px; }
   .board.no-waiting .print-card .token { font-size: clamp(40px, 4.4vw, 60px); }
   .board.no-waiting .print-card .name { font-size: 20px; }
+.lang-sel{background:rgba(15,23,42,.08);color:inherit;border:1px solid rgba(148,163,184,.4);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;cursor:pointer}
+
+  /* Sponsor strip (slot queue_display_idle): footer only, and only while the board is idle.
+     Hidden (zero size) whenever ads are off. Never covers tokens. */
+  .qd-ad { display: none; align-items: center; gap: 10px; min-width: 0; max-width: 46vw; padding: 4px 12px 4px 6px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-size: 13px; }
+  .qd-ad.show { display: inline-flex; }
+  .qd-ad-pill { flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap; }
+  .qd-ad.qd-gam-on { border-radius: 12px; padding: 4px 8px; max-width: 60vw; }
+  .qd-ad-text { color: var(--text); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
 <body>
@@ -231,6 +240,7 @@
       <span class="live" id="livePill" role="status"><span class="dot"></span><span id="liveText">Live</span></span>
     </div>
     <div class="top-right">
+      <select id="langSel" class="lang-sel" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="te">తెలుగు</option><option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="mr">मराठी</option><option value="bn">বাংলা</option></select>
       <span class="clock" id="clock" aria-label="Current time">--:--</span>
       <span class="sep" aria-hidden="true"></span>
       <div class="tools">
@@ -282,6 +292,10 @@
 
   <footer class="footer">
     <span class="footer-msg" id="footerMsg">Please collect your prints at the counter</span>
+    <aside class="qd-ad" id="qdAd" data-ad-slot="queue_display_idle" aria-label="Sponsored" hidden>
+      <span class="qd-ad-pill" id="qdAdPill">Advertisement · Keeps PrintHub free</span>
+      <span class="qd-ad-text" id="qdAdText">Sponsor message</span>
+    </aside>
     <span class="footer-brand">Powered by PrintHub</span>
   </footer>
 
@@ -369,6 +383,90 @@
     }).join('');
   }
 
+
+  // ---- Sponsor strip (slot queue_display_idle): shown only while idle and only when ads are ON ----
+  let adsCfg = null;
+  let sampleAds = false;
+  let boardIdle = false;
+  let boardEnabled = true;
+  const adPreview = (() => { try { return new URLSearchParams(location.search).get('preview_ads') === '1'; } catch { return false; } })();
+  function renderIdleAd(){
+    const el = $('qdAd');
+    if (!el) return;
+    const cfg = adsCfg && typeof adsCfg === 'object' ? adsCfg : {};
+    const slot = cfg.slots && cfg.slots.queue_display_idle;
+    // Google Ad Manager only (never AdSense). Hidden unless a GAM path is set and the ad fills.
+    const path = slot && typeof slot.gam_path === 'string' ? slot.gam_path.trim() : '';
+    const preview = adPreview || sampleAds;
+    const usePath = path && gamPathOk(path) ? path : (preview ? 'test-local' : '');
+    const on = Boolean(usePath) && (preview || Boolean(cfg.adsEnabled && slot && slot.enabled && slot.network === 'gam'));
+    const show = Boolean(on && boardIdle && boardEnabled && !gamEmpty[usePath]);
+    el.hidden = !show;
+    el.classList.toggle('show', show);
+    if (show && cfg.transparencyNote) el.title = cfg.transparencyNote;
+    if (show) mountGam(el, usePath, slot && slot.gam_size);
+    else unmountGam(el);
+  }
+
+  const gamEmpty = {};
+  let gamMounted = '';
+  function gamPathOk(p){ return p === 'test-local' || /^\/\d{4,20}(?:\/[A-Za-z0-9_\-\.]+){1,4}$/.test(p); }
+  function gamDims(size){
+    const m = { '300x250': [300, 250], '320x50': [320, 50], '468x60': [468, 60], '728x90': [728, 90] };
+    return m[String(size || '').toLowerCase()] || m['728x90'];
+  }
+  function unmountGam(el){
+    if (!gamMounted) return;
+    gamMounted = '';
+    const f = el.querySelector('iframe.qd-gam');
+    if (f) f.remove();
+    el.classList.remove('qd-gam-on');
+  }
+  function mountGam(el, path, size){
+    const key = path + '|' + (size || '');
+    if (gamMounted === key) return;
+    unmountGam(el);
+    gamMounted = key;
+    const [w, h] = gamDims(size);
+    const text = $('qdAdText');
+    if (text) text.hidden = true;
+    const esc = (v) => String(v).replace(/[^A-Za-z0-9_\-\./]/g, '');
+    const frame = document.createElement('iframe');
+    frame.className = 'qd-gam';
+    frame.title = 'Advertisement';
+    frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox');
+    frame.referrerPolicy = 'no-referrer-when-downgrade';
+    frame.width = w; frame.height = h;
+    frame.style.cssText = 'width:' + w + 'px;height:' + h + 'px;border:0;display:block';
+    if (path === 'test-local') {
+      frame.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;font-family:Inter,system-ui,sans-serif}a{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;box-sizing:border-box;border:2px dashed #94a3b8;background:#f8fafc;color:#334155;text-decoration:none;text-align:center}b{font-size:14px}span{font-size:11px;color:#64748b}</style></head><body><a href="https://example.com/" target="_blank" rel="noopener"><b>TEST GAM BANNER ' + w + 'x' + h + '</b><span>Local test frame - not a real Google ad</span></a><script>parent.postMessage({phGam:"filled"},"*");<\/script></body></html>';
+    } else {
+      frame.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;overflow:hidden;background:transparent}</style></head><body><div id="ph-gam"></div><script>window.googletag=window.googletag||{cmd:[]};function phDone(ok){parent.postMessage({phGam:ok?"filled":"empty"},"*");}googletag.cmd.push(function(){try{googletag.setConfig({safeFrame:{forceSafeFrame:true}});var s=googletag.defineSlot("' + esc(path) + '",[' + w + ',' + h + '],"ph-gam");if(!s){phDone(false);return;}s.addService(googletag.pubads());googletag.pubads().addEventListener("slotRenderEnded",function(e){phDone(!e.isEmpty);});googletag.enableServices();googletag.display("ph-gam");}catch(err){phDone(false);}});<\\/script><script async src="https://securepubads.g.doubleclick.net/tag/js/gpt.js" onerror="parent.postMessage({phGam:&quot;empty&quot;},&quot;*&quot;)"><\\/script></body></html>';
+    }
+    el.appendChild(frame);
+    el.classList.add('qd-gam-on');
+    el.style.visibility = 'hidden';
+    let done = false;
+    const finish = (ok) => {
+      if (done || gamMounted !== key) return;
+      done = true;
+      window.removeEventListener('message', onMsg);
+      if (ok) { el.style.visibility = ''; return; }
+      gamEmpty[path] = true;
+      el.style.visibility = '';
+      renderIdleAd();
+    };
+    const onMsg = (ev) => {
+      if (ev.source !== frame.contentWindow) return;
+      const d = ev.data;
+      if (!d || typeof d.phGam !== 'string') return;
+      if (d.phGam === 'filled') finish(true);
+      if (d.phGam === 'empty') finish(false);
+    };
+    window.addEventListener('message', onMsg);
+    setTimeout(() => finish(false), 9000);
+  }
+
   function applySettings(st){
     st = st || {};
     const theme = st.theme === 'light' || st.theme === 'dark' ? st.theme : 'match';
@@ -381,6 +479,7 @@
     const msg = typeof st.footerMessage === 'string' && st.footerMessage.trim() ? st.footerMessage.trim() : 'Please collect your prints at the counter';
     $('footerMsg').textContent = msg;
     const enabled = st.enabled !== false;
+    boardEnabled = enabled;
     $('board').hidden = !enabled;
     $('disabledNotice').hidden = enabled;
   }
@@ -406,8 +505,12 @@
       renderReady(ready);
       renderPrinting(printing);
       renderWaiting(waiting);
+      boardIdle = !ready.length && !printing.length && !waiting.length;
       knownReady = new Set(ready.map((x) => x.token));
       setOnline(data.online !== false);
+      if (data.ads && typeof data.ads === 'object') adsCfg = data.ads;
+      if (typeof data.sampleAdsPreview === 'boolean') sampleAds = data.sampleAdsPreview;
+      renderIdleAd();
     } catch {
       setOnline(false);
     } finally {
@@ -418,6 +521,36 @@
   poll();
   setInterval(poll, 3000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+})();
+</script>
+<script>
+(function(){
+  const D={
+    en:{ready:"Ready for pickup",printing:"Now printing",waiting:"Waiting",live:"Live",offline:"Connection to counter PC paused — reconnecting automatically…",adLabel:"Advertisement · Keeps PrintHub free",adText:"Sponsor message"},
+    hi:{ready:"लेने के लिए तैयार",printing:"प्रिंट हो रहा है",waiting:"प्रतीक्षा में",live:"लाइव",offline:"काउंटर PC से कनेक्शन रुका है — फिर जुड़ रहा है…",adLabel:"विज्ञापन · PrintHub को मुफ़्त रखता है",adText:"प्रायोजक संदेश"},
+    te:{ready:"తీసుకోవడానికి రెడీ",printing:"ప్రింట్ అవుతోంది",waiting:"వేచి ఉన్నవి",live:"లైవ్",offline:"కౌంటర్ PC తో కనెక్షన్ ఆగింది — మళ్ళీ కనెక్ట్ అవుతోంది…",adLabel:"ప్రకటనలు · PrintHubను ఉచితంగా ఉంచుతాయి",adText:"స్పాన్సర్ సందేశం"},
+    ta:{ready:"பெறத் தயார்",printing:"பிரிண்ட் ஆகிறது",waiting:"காத்திருப்பு",live:"நேரலை",offline:"கவுண்டர் PC இணைப்பு நின்றது — மீண்டும் இணைகிறது…",adLabel:"விளம்பரங்கள் · PrintHub-ஐ இலவசமாக வைத்திருக்கின்றன",adText:"ஸ்பான்சர் செய்தி"},
+    kn:{ready:"ಪಡೆಯಲು ಸಿದ್ಧ",printing:"ಪ್ರಿಂಟ್ ಆಗುತ್ತಿದೆ",waiting:"ಕಾಯುತ್ತಿದೆ",live:"ಲೈವ್",offline:"ಕೌಂಟರ್ PC ಸಂಪರ್ಕ ನಿಂತಿದೆ — ಮತ್ತೆ ಸಂಪರ್ಕವಾಗುತ್ತಿದೆ…",adLabel:"ಜಾಹೀರಾತುಗಳು · PrintHub ಅನ್ನು ಉಚಿತವಾಗಿ ಇಡುತ್ತವೆ",adText:"ಪ್ರಾಯೋಜಕ ಸಂದೇಶ"},
+    ml:{ready:"കൈപ്പറ്റാൻ തയ്യാർ",printing:"പ്രിന്റ് ചെയ്യുന്നു",waiting:"കാത്തിരിക്കുന്നു",live:"ലൈവ്",offline:"കൗണ്ടർ PC ബന്ധം നഷ്ടപ്പെട്ടു — വീണ്ടും ബന്ധിപ്പിക്കുന്നു…",adLabel:"പരസ്യങ്ങൾ · PrintHub സൗജന്യമായി നിലനിർത്തുന്നു",adText:"സ്പോൺസർ സന്ദേശം"},
+    mr:{ready:"नेण्यासाठी तयार",printing:"प्रिंट होत आहे",waiting:"प्रतीक्षेत",live:"लाइव्ह",offline:"काउंटर PC शी कनेक्शन थांबले — पुन्हा जोडत आहे…",adLabel:"जाहिराती · PrintHub मोफत ठेवतात",adText:"प्रायोजक संदेश"},
+    bn:{ready:"নেওয়ার জন্য তৈরি",printing:"প্রিন্ট হচ্ছে",waiting:"অপেক্ষায়",live:"লাইভ",offline:"কাউন্টার PC সংযোগ বিচ্ছিন্ন — আবার যুক্ত হচ্ছে…",adLabel:"বিজ্ঞাপনসমূহ · PrintHub-কে বিনামূল্যে রাখে",adText:"স্পনসর বার্তা"}
+  };
+  const K='ph.queueLang';
+  const norm=v=>{const b=String(v||'').toLowerCase().split(/[-_]/)[0];return D[b]?b:'';};
+  let cur=(()=>{try{return norm(localStorage.getItem(K));}catch{return '';}})()||norm(navigator.language)||'en';
+  function apply(c){
+    cur=norm(c)||'en';
+    document.documentElement.lang=cur;
+    const sel=document.getElementById('langSel');if(sel)sel.value=cur;
+    const h1s=document.querySelectorAll('h1');
+    if(h1s[0]&&h1s[0].lastChild)h1s[0].lastChild.textContent=D[cur].ready;
+    const ob=document.getElementById('offlineBanner');if(ob)ob.textContent=D[cur].offline;
+    const ap=document.getElementById('qdAdPill');if(ap&&D[cur].adLabel)ap.textContent=D[cur].adLabel;
+    const at=document.getElementById('qdAdText');if(at&&D[cur].adText)at.textContent=D[cur].adText;
+  }
+  const sel=document.getElementById('langSel');
+  if(sel){sel.value=cur;sel.addEventListener('change',()=>{try{localStorage.setItem(K,sel.value);}catch{}apply(sel.value);});}
+  apply(cur);
 })();
 </script>
 </body>

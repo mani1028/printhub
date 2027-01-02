@@ -207,6 +207,16 @@ def test_app_config_ads_default_off(monkeypatch):
         "customer_qr_footer",
         "desktop_sidebar_card",
         "website_pages",
+        "website_download",
+        "desktop_update_download",
+        "desktop_about_card",
+        "queue_display_idle",
+        "customer_offline",
+        "customer_history",
+        "website_midpage",
+        "website_help",
+        "website_shop_page",
+        "website_templates",
     }
     for slot in data["slots"].values():
         assert slot["enabled"] is False
@@ -1257,7 +1267,7 @@ def test_gzip_and_cache_headers_on_customer_page_and_assets():
     assert r.status_code in (200, 503)
     assert r.headers.get("content-encoding") == "gzip"
     assert r.headers.get("cache-control") == "no-store"
-    assert c.get("/config/app").headers.get("cache-control") == "no-store"
+    assert c.get("/config/app").headers.get("cache-control") == "public, max-age=3600"
     assert c.get(f"/b/{slug}/status").headers.get("cache-control") == "no-store"
     assert "max-age=86400" in c.get("/favicon.ico").headers.get("cache-control", "")
     assert "max-age=86400" in c.get("/b/sample-ad.mp4").headers.get("cache-control", "")
@@ -1449,3 +1459,610 @@ def test_latest_release_env_override_and_fallback(monkeypatch, tmp_path):
 
     monkeypatch.setenv("PRINTHUB_RELEASES_FILE", str(tmp_path / "missing.json"))
     assert c.get("/api/releases/latest").status_code == 200
+
+
+def test_bridge_customer_page_price_preview_and_pricing_off():
+    tok = _register_and_token("pricepreview@example.com")
+    hdr = auth(tok)
+    r = c.post(
+        "/bridge/channel",
+        json={
+            "shop_name": "Sharma Xerox",
+            "preferred_slug": "sharma-xerox-price",
+            "branding": {
+                "shopMode": True,
+                "pricingEnabled": True,
+                "bwRate": 2,
+                "colourRate": 10,
+                "bwDuplexRate": 3,
+                "colourDuplexRate": 16,
+                "minimumOrder": 10,
+                "services": [
+                    {"id": "lamination", "name": "Lamination", "price": 20, "unit": "sheet"},
+                    {"id": "custom_help", "name": "Form help", "price": 0, "unit": "form"},
+                ],
+            },
+        },
+        headers=hdr,
+    )
+    assert r.status_code == 200, r.text
+    slug = r.json()["slug"]
+
+    ticket = c.post("/bridge/ws-ticket", headers=hdr).json()["ticket"]
+    dummy_jwk = {"kty": "EC", "crv": "P-256", "x": "AAAA", "y": "BBBB"}
+    with c.websocket_connect("/bridge/ws") as ws:
+        ws.send_json({"type": "auth", "ticket": ticket})
+        assert ws.receive_json()["type"] == "hello"
+        ws.send_json({"type": "crypto", "ecdhPublicJwk": dummy_jwk})
+        assert ws.receive_json()["type"] == "crypto_ack"
+
+        page_on = c.get(f"/b/{slug}")
+        assert page_on.status_code == 200
+        assert "estItems" in page_on.text
+        assert "Final amount confirmed at counter" in page_on.text
+        assert '"bw": 2' in page_on.text or '"bw":2' in page_on.text
+        assert "price at counter" in page_on.text
+
+        # Turn pricing off -> RATES must be null
+        r2 = c.post(
+            "/bridge/channel",
+            json={
+                "shop_name": "Sharma Xerox",
+                "preferred_slug": slug,
+                "branding": {
+                    "shopMode": True,
+                    "pricingEnabled": False,
+                    "bwRate": 2,
+                    "services": [{"id": "lamination", "name": "Lamination", "price": 20}],
+                },
+            },
+            headers=hdr,
+        )
+        assert r2.status_code == 200, r2.text
+        page_off = c.get(f"/b/{slug}")
+        assert page_off.status_code == 200
+        assert "let RATES=null;" in page_off.text
+
+
+def test_bridge_customer_page_includes_language_switcher():
+    from pathlib import Path
+    html = (Path(__file__).resolve().parent.parent / "app" / "bridge_customer.html").read_text(encoding="utf-8")
+    assert 'id="langSel"' in html
+    assert "window.phApplyLang" in html
+    for code in ("en", "hi", "te", "ta", "kn", "ml", "mr", "bn"):
+        assert f'value="{code}"' in html
+
+
+def test_desktop_i18n_dictionaries_have_complete_key_parity():
+    import json
+    from pathlib import Path
+    locales_dir = Path(__file__).resolve().parents[2] / "desktop" / "src" / "i18n" / "locales"
+    en = json.loads((locales_dir / "en.json").read_text(encoding="utf-8"))
+    en_keys = set(en.keys())
+    assert len(en_keys) > 300
+    for code in ("hi", "te", "ta", "kn", "ml", "mr", "bn"):
+        d = json.loads((locales_dir / f"{code}.json").read_text(encoding="utf-8"))
+        assert set(d.keys()) == en_keys, f"{code}.json key mismatch"
+        assert all(isinstance(v, str) and v.strip() for v in d.values()), f"empty value in {code}.json"
+
+
+NEW_AD_SLOTS = {
+    "website_download": "responsive",
+    "desktop_update_download": "compact",
+    "desktop_about_card": "compact-static",
+    "queue_display_idle": "sponsor-strip",
+}
+
+
+def _clear_ad_env(monkeypatch):
+    for key in (
+        "PRINTHUB_ADS_ENABLED", "PRINTHUB_ADS_MIN_SHOPS", "PRINTHUB_ADS_ACTIVE_DAYS", "PRINTHUB_ADS_MIN_SHOPS_GATE",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    for k in ("CUSTOMER_WAITING_VIDEO", "CUSTOMER_WAITING_RECT", "CUSTOMER_QR_FOOTER", "DESKTOP_SIDEBAR_CARD",
+              "WEBSITE_PAGES", "WEBSITE_DOWNLOAD", "DESKTOP_UPDATE_DOWNLOAD", "DESKTOP_ABOUT_CARD", "QUEUE_DISPLAY_IDLE"):
+        monkeypatch.delenv(f"PRINTHUB_AD_SLOT_{k}_ENABLED", raising=False)
+        monkeypatch.delenv(f"PRINTHUB_AD_SLOT_{k}_UNIT_ID", raising=False)
+
+
+def test_new_ad_slots_default_off(monkeypatch):
+    _clear_ad_env(monkeypatch)
+    data = c.get("/config/app").json()
+    assert data["ads_enabled"] is False
+    for name, fmt in NEW_AD_SLOTS.items():
+        expected = {"enabled": False, "format": fmt, "unit_id": ""}
+        got = dict(data["slots"][name])
+        for k in ("network", "gam_path", "gam_size"):
+            got.pop(k, None)
+        assert got == expected
+    # A unit id alone never turns a slot on while ads are globally off
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_WEBSITE_DOWNLOAD_UNIT_ID", "ca-pub-9/download")
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "0")
+    data = c.get("/config/app").json()
+    assert data["ads_enabled"] is False
+    for name in NEW_AD_SLOTS:
+        assert data["slots"][name]["enabled"] is False
+
+
+def test_new_ad_slots_on_when_ads_enabled(monkeypatch):
+    _clear_ad_env(monkeypatch)
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "1")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_WEBSITE_DOWNLOAD_UNIT_ID", "ca-pub-9/download")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_DESKTOP_UPDATE_DOWNLOAD_ENABLED", "1")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_DESKTOP_UPDATE_DOWNLOAD_GAM_PATH", "/1234567/update")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_QUEUE_DISPLAY_IDLE_UNIT_ID", "ca-pub-9/queue")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_QUEUE_DISPLAY_IDLE_ENABLED", "0")
+    data = c.get("/config/app").json()
+    assert data["ads_enabled"] is True
+    assert data["slots"]["website_download"] == {"enabled": True, "format": "responsive", "unit_id": "ca-pub-9/download"}
+    assert data["slots"]["desktop_update_download"]["enabled"] is True
+    # Explicit _ENABLED=0 switches one slot off even with a unit id
+    assert data["slots"]["queue_display_idle"]["enabled"] is False
+    # No unit id and no explicit enable -> stays off
+    assert data["slots"]["desktop_about_card"]["enabled"] is False
+    # Existing slots are untouched
+    assert data["slots"]["website_pages"]["enabled"] is False
+
+
+def test_customer_video_interstitial_requires_platform_shop_and_slot(monkeypatch):
+    from app.main import BridgeChannel, SessionLocal, User
+    _clear_ad_env(monkeypatch)
+    rate_limiter.clear()
+    email = "interstitial@shop.in"
+    r = c.post("/auth/register", json={"email": email, "password": "Password123!", "shop_name": "Interstitial Prints"})
+    assert r.status_code == 201, r.text
+    tok = r.json()["access_token"]
+    slug = "interstitial-test"
+    with SessionLocal() as s:
+        u = s.query(User).filter(User.shop_name == "Interstitial Prints").one()
+        s.add(BridgeChannel(user_id=u.id, slug=slug, shop_name="Interstitial Prints"))
+        s.commit()
+        uid = u.id
+
+    def flags():
+        with SessionLocal() as s:
+            return _read_flags(s)
+
+    def _read_flags(s):
+        from app.main import _bridge_customer_config
+        ch = s.query(BridgeChannel).filter(BridgeChannel.slug == slug).one()
+        ads = _bridge_customer_config(s, ch)["ads"]
+        status = c.get(f"/b/{slug}/status").json()
+        assert status["ads"]["interstitialEnabled"] == ads["interstitialEnabled"]
+        page = c.get(f"/b/{slug}").text
+        assert '"interstitialEnabled": ' + ("true" if ads["interstitialEnabled"] else "false") in page
+        return ads
+
+    def set_shop(enabled):
+        with SessionLocal() as s:
+            u = s.get(User, uid)
+            u.features_json = json.dumps({"ads_enabled": enabled})
+            s.commit()
+
+    # Default: everything off
+    assert flags()["interstitialEnabled"] is False
+
+    # Platform on, but the video slot is not configured
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "1")
+    assert flags()["interstitialEnabled"] is False
+
+    # Platform on + shop on + slot on
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_CUSTOMER_WAITING_VIDEO_UNIT_ID", "ca-pub-9/video")
+    ads = flags()
+    assert ads["interstitialEnabled"] is True
+    assert ads["adsEnabled"] is True and ads["shopAdsEnabled"] is True
+    assert ads["slots"]["customer_waiting_video"]["unit_id"] == "ca-pub-9/video"
+
+    # Slot explicitly disabled
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_CUSTOMER_WAITING_VIDEO_ENABLED", "0")
+    assert flags()["interstitialEnabled"] is False
+
+    # Slot enabled without a unit id -> interstitial on, sample-style video
+    monkeypatch.delenv("PRINTHUB_AD_SLOT_CUSTOMER_WAITING_VIDEO_UNIT_ID")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_CUSTOMER_WAITING_VIDEO_ENABLED", "1")
+    ads = flags()
+    assert ads["interstitialEnabled"] is True
+    assert ads["slots"]["customer_waiting_video"]["unit_id"] == ""
+
+    # Shop feature off
+    set_shop(False)
+    ads = flags()
+    assert ads["interstitialEnabled"] is False
+    assert ads["shopAdsEnabled"] is False
+    assert c.get("/me", headers=auth(tok)).json()["features"]["ads_enabled"] is False
+
+    # Platform off
+    set_shop(True)
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "0")
+    assert flags()["interstitialEnabled"] is False
+
+    from pathlib import Path
+    local = (Path(__file__).resolve().parents[2] / "desktop" / "src-tauri" / "src" / "customer_upload.html").read_text()
+    bridge = (Path(__file__).resolve().parents[1] / "app" / "bridge_customer.html").read_text()
+    for page in (local, bridge):
+        assert "function interstitialRealSlot()" in page
+        assert "const realSlot=interstitialRealSlot();" in page
+
+
+# --- Customer offline, customer history and website mid-page ad slots ---
+import pytest as _pytest
+
+
+@_pytest.mark.parametrize("slot,fmt", [
+    ("customer_offline", "300x250"),
+    ("customer_history", "compact-static"),
+    ("website_midpage", "responsive"),
+])
+def test_offline_history_midpage_ad_default_off(monkeypatch, slot, fmt):
+    _clear_ad_env(monkeypatch)
+    env = f"PRINTHUB_AD_SLOT_{slot.upper()}"
+    monkeypatch.delenv(env + "_ENABLED", raising=False)
+    monkeypatch.delenv(env + "_UNIT_ID", raising=False)
+    data = c.get("/config/app").json()
+    assert data["ads_enabled"] is False
+    assert data["slots"][slot] == {"enabled": False, "format": fmt, "unit_id": ""}
+
+    # Even with the platform ads switch on, an unconfigured slot stays off.
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "1")
+    assert c.get("/config/app").json()["slots"][slot]["enabled"] is False
+
+    # Configuring the slot does not enable it while ads are globally off.
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "0")
+    monkeypatch.setenv(env + "_ENABLED", "1")
+    monkeypatch.setenv(env + "_UNIT_ID", "ca-pub-9/" + slot)
+    assert c.get("/config/app").json()["slots"][slot]["enabled"] is False
+
+
+@_pytest.mark.parametrize("slot,fmt", [
+    ("customer_offline", "300x250"),
+    ("customer_history", "compact-static"),
+    ("website_midpage", "responsive"),
+])
+def test_offline_history_midpage_ad_on_when_ads_enabled(monkeypatch, slot, fmt):
+    _clear_ad_env(monkeypatch)
+    for name in ("CUSTOMER_OFFLINE", "CUSTOMER_HISTORY", "WEBSITE_MIDPAGE"):
+        monkeypatch.delenv(f"PRINTHUB_AD_SLOT_{name}_ENABLED", raising=False)
+        monkeypatch.delenv(f"PRINTHUB_AD_SLOT_{name}_UNIT_ID", raising=False)
+    env = f"PRINTHUB_AD_SLOT_{slot.upper()}"
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "1")
+    monkeypatch.setenv(env + "_UNIT_ID", "ca-pub-9/" + slot)
+    data = c.get("/config/app").json()
+    assert data["ads_enabled"] is True
+    assert data["slots"][slot] == {"enabled": True, "format": fmt, "unit_id": "ca-pub-9/" + slot}
+    # Each slot is independent of the others, including website_pages.
+    for other, value in data["slots"].items():
+        if other != slot:
+            assert value["enabled"] is False, other
+
+    monkeypatch.delenv(env + "_UNIT_ID")
+    monkeypatch.setenv(env + "_ENABLED", "1")
+    assert c.get("/config/app").json()["slots"][slot]["enabled"] is True
+
+    monkeypatch.setenv(env + "_UNIT_ID", "ca-pub-9/" + slot)
+    monkeypatch.setenv(env + "_ENABLED", "0")
+    assert c.get("/config/app").json()["slots"][slot]["enabled"] is False
+
+
+# --- PH-70: website_help slot and Google Ad Manager desktop slots ---
+GAM_TEST_SLOTS = ["desktop_sidebar_card", "desktop_about_card", "desktop_update_download", "queue_display_idle"]
+
+
+def _clear_gam_env(monkeypatch):
+    for slot in GAM_TEST_SLOTS:
+        monkeypatch.delenv(f"PRINTHUB_AD_SLOT_{slot.upper()}_GAM_PATH", raising=False)
+        monkeypatch.delenv(f"PRINTHUB_AD_SLOT_{slot.upper()}_GAM_SIZE", raising=False)
+
+
+def test_website_help_slot_default_off_and_on(monkeypatch):
+    _clear_ad_env(monkeypatch)
+    monkeypatch.delenv("PRINTHUB_AD_SLOT_WEBSITE_HELP_ENABLED", raising=False)
+    monkeypatch.delenv("PRINTHUB_AD_SLOT_WEBSITE_HELP_UNIT_ID", raising=False)
+    assert c.get("/config/app").json()["slots"]["website_help"] == {"enabled": False, "format": "responsive", "unit_id": ""}
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "1")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_WEBSITE_HELP_UNIT_ID", "ca-pub-9/help")
+    data = c.get("/config/app").json()
+    assert data["slots"]["website_help"]["enabled"] is True
+    for other, value in data["slots"].items():
+        if other != "website_help":
+            assert value["enabled"] is False, other
+
+
+def test_gam_slots_default_off(monkeypatch):
+    _clear_ad_env(monkeypatch)
+    _clear_gam_env(monkeypatch)
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "1")
+    slots = c.get("/config/app").json()["slots"]
+    for slot in GAM_TEST_SLOTS:
+        assert slots[slot]["network"] == "gam"
+        assert slots[slot]["gam_path"] == ""
+        assert slots[slot]["enabled"] is False
+
+
+def test_gam_slot_on_with_path_and_never_adsense(monkeypatch):
+    _clear_ad_env(monkeypatch)
+    _clear_gam_env(monkeypatch)
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "1")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_DESKTOP_SIDEBAR_CARD_GAM_PATH", "/1234567/printhub_sidebar")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_DESKTOP_SIDEBAR_CARD_GAM_SIZE", "320x50")
+    # An AdSense unit id alone must never turn a desktop slot on.
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_DESKTOP_ABOUT_CARD_UNIT_ID", "ca-pub-9/about")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_DESKTOP_ABOUT_CARD_ENABLED", "1")
+    slots = c.get("/config/app").json()["slots"]
+    side = slots["desktop_sidebar_card"]
+    assert side["enabled"] is True
+    assert side["network"] == "gam"
+    assert side["gam_path"] == "/1234567/printhub_sidebar"
+    assert side["gam_size"] == "320x50"
+    assert slots["desktop_about_card"]["enabled"] is False
+    assert slots["desktop_about_card"]["network"] == "gam"
+
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_DESKTOP_SIDEBAR_CARD_ENABLED", "0")
+    assert c.get("/config/app").json()["slots"]["desktop_sidebar_card"]["enabled"] is False
+    monkeypatch.delenv("PRINTHUB_AD_SLOT_DESKTOP_SIDEBAR_CARD_ENABLED")
+
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "0")
+    assert c.get("/config/app").json()["slots"]["desktop_sidebar_card"]["enabled"] is False
+
+
+def test_gam_invalid_path_rejected(monkeypatch):
+    _clear_ad_env(monkeypatch)
+    _clear_gam_env(monkeypatch)
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "1")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_QUEUE_DISPLAY_IDLE_GAM_PATH", "javascript:alert(1)")
+    slot = c.get("/config/app").json()["slots"]["queue_display_idle"]
+    assert slot["gam_path"] == ""
+    assert slot["enabled"] is False
+    assert slot["gam_size"] == "728x90"
+
+
+def test_admin_gam_slot_settings(monkeypatch):
+    _clear_ad_env(monkeypatch)
+    _clear_gam_env(monkeypatch)
+    tok = _admin_token(monkeypatch)
+    h = {"Authorization": f"Bearer {tok}"}
+    c.cookies.clear()
+    assert c.patch("/api/v1/admin/ads", json={"slots": {"desktop_about_card": {"network": "gam", "gam_path": "/7654321/about"}}}).status_code == 401
+    bad = c.patch("/api/v1/admin/ads", headers=h, json={"slots": {"desktop_about_card": {"network": "adsense"}}})
+    assert bad.status_code == 422
+    bad = c.patch("/api/v1/admin/ads", headers=h, json={"slots": {"website_pages": {"gam_path": "/1/x"}}})
+    assert bad.status_code == 422
+    bad = c.patch("/api/v1/admin/ads", headers=h, json={"slots": {"desktop_about_card": {"gam_path": "not a path"}}})
+    assert bad.status_code == 422
+    bad = c.patch("/api/v1/admin/ads", headers=h, json={"slots": {"desktop_about_card": {"gam_size": "1x1"}}})
+    assert bad.status_code == 422
+    ok = c.patch("/api/v1/admin/ads", headers=h, json={"slots": {"queue_display_idle": {"network": "gam", "gam_path": "/7654321/queue", "gam_size": "468x60"}}})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["gam_slots"]["queue_display_idle"]["gam_path"] == "/7654321/queue"
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "1")
+    slot = c.get("/config/app").json()["slots"]["queue_display_idle"]
+    assert slot["enabled"] is True and slot["gam_size"] == "468x60" and slot["network"] == "gam"
+    c.patch("/api/v1/admin/ads", headers=h, json={"slots": {"queue_display_idle": {"gam_path": ""}}})
+    assert c.get("/config/app").json()["slots"]["queue_display_idle"]["enabled"] is False
+
+
+def test_config_app_cache_headers():
+    r = c.get("/config/app")
+    assert r.status_code == 200
+    assert r.headers["cache-control"] == "public, max-age=3600"
+    etag = r.headers["etag"]
+    again = c.get("/config/app", headers={"If-None-Match": etag})
+    assert again.status_code == 304
+
+
+def test_website_shop_page_ad_slot(monkeypatch):
+    _clear_ad_env(monkeypatch)
+    monkeypatch.delenv("PRINTHUB_AD_SLOT_WEBSITE_SHOP_PAGE_ENABLED", raising=False)
+    monkeypatch.delenv("PRINTHUB_AD_SLOT_WEBSITE_SHOP_PAGE_UNIT_ID", raising=False)
+    d = c.get("/config/app").json()
+    assert d["slots"]["website_shop_page"]["enabled"] is False
+    assert d["slots"]["website_shop_page"]["format"] == "responsive"
+
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "1")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_WEBSITE_SHOP_PAGE_ENABLED", "1")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_WEBSITE_SHOP_PAGE_UNIT_ID", "ca-pub-999/shop")
+    d2 = c.get("/config/app").json()
+    assert d2["slots"]["website_shop_page"]["enabled"] is True
+    assert d2["slots"]["website_shop_page"]["unit_id"] == "ca-pub-999/shop"
+
+
+def test_website_templates_ad_slot(monkeypatch):
+    _clear_ad_env(monkeypatch)
+    monkeypatch.delenv("PRINTHUB_AD_SLOT_WEBSITE_TEMPLATES_ENABLED", raising=False)
+    monkeypatch.delenv("PRINTHUB_AD_SLOT_WEBSITE_TEMPLATES_UNIT_ID", raising=False)
+    d = c.get("/config/app").json()
+    assert d["slots"]["website_templates"] == {"enabled": False, "format": "responsive", "unit_id": ""}
+
+    monkeypatch.setenv("PRINTHUB_ADS_ENABLED", "1")
+    assert c.get("/config/app").json()["slots"]["website_templates"]["enabled"] is False
+
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_WEBSITE_TEMPLATES_ENABLED", "1")
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_WEBSITE_TEMPLATES_UNIT_ID", "ca-pub-999/templates")
+    d2 = c.get("/config/app").json()
+    assert d2["slots"]["website_templates"] == {
+        "enabled": True, "format": "responsive", "unit_id": "ca-pub-999/templates"
+    }
+
+    monkeypatch.setenv("PRINTHUB_AD_SLOT_WEBSITE_TEMPLATES_ENABLED", "0")
+    assert c.get("/config/app").json()["slots"]["website_templates"]["enabled"] is False
+
+    from app.main import admin_ads_status
+    assert admin_ads_status()["website_slots"]["website_templates"] == {
+        "enabled": False, "unit_id": "ca-pub-999/templates"
+    }
+
+
+def test_customer_templates_website_url(monkeypatch):
+    from app.main import _customer_website_url
+    monkeypatch.delenv("PRINTHUB_WEBSITE_URL", raising=False)
+    monkeypatch.delenv("VITE_WEBSITE_URL", raising=False)
+    assert _customer_website_url() == "https://printhub.app"
+    monkeypatch.setenv("PRINTHUB_WEBSITE_URL", "https://print.example.com/")
+    assert _customer_website_url() == "https://print.example.com"
+    monkeypatch.setenv("PRINTHUB_WEBSITE_URL", "javascript:alert(1)")
+    assert _customer_website_url() == "https://printhub.app"
+
+
+def test_public_shop_profile_privacy_and_caching():
+    reg = c.post("/auth/register", json={
+        "email": "pubshop1@example.com",
+        "password": "Password123!",
+        "display_name": "Ravi Kumar",
+        "shop_name": "Ravi Xerox & Prints",
+    })
+    assert reg.status_code == 201, reg.text
+    tok = reg.json()["access_token"]
+    hdr = {"Authorization": f"Bearer {tok}"}
+
+    # Defaults to disabled
+    me_prof = c.get("/me/public-shop", headers=hdr)
+    assert me_prof.status_code == 200
+    assert me_prof.json()["enabled"] is False
+
+    # Not reachable publicly while disabled
+    assert c.get("/public/shops/ravi-xerox-hyd").status_code == 404
+
+    # Enable with opted-in fields only
+    put = c.put("/me/public-shop", headers=hdr, json={
+        "enabled": True,
+        "slug": "ravi-xerox-hyd",
+        "display_name": "Ravi Xerox & Prints",
+        "address": "Main Road, Ameerpet, Hyderabad",
+        "timings": "Mon-Sat 9:00 AM - 9:00 PM",
+        "phone": "9876543210",
+        "whatsapp": "9876543210",
+        "maps_url": "https://maps.google.com/?q=Ameerpet",
+        "services": [
+            {"id": "photocopy", "name": "Photocopy", "price": 2, "unit": "page"},
+            {"id": "lamination", "name": "Lamination", "price": 30, "unit": "sheet"},
+        ],
+        "noindex": True,
+    })
+    assert put.status_code == 200, put.text
+
+    pub = c.get("/public/shops/ravi-xerox-hyd")
+    assert pub.status_code == 200
+    assert pub.headers["cache-control"] == "public, max-age=3600"
+    etag = pub.headers["etag"]
+    assert etag
+    data = pub.json()
+    assert data["display_name"] == "Ravi Xerox & Prints"
+    assert data["noindex"] is True
+    assert len(data["services"]) == 2
+    # Must never leak private account fields
+    for forbidden in ("user_id", "email", "password_hash", "account_status", "features"):
+        assert forbidden not in data
+
+    # Conditional 304 Not Modified
+    not_mod = c.get("/public/shops/ravi-xerox-hyd", headers={"If-None-Match": etag})
+    assert not_mod.status_code == 304
+
+    # Disable again -> 404 immediately
+    put_off = c.put("/me/public-shop", headers=hdr, json={
+        "enabled": False,
+        "slug": "ravi-xerox-hyd",
+        "display_name": "Ravi Xerox & Prints",
+    })
+    assert put_off.status_code == 200
+    assert c.get("/public/shops/ravi-xerox-hyd").status_code == 404
+
+
+def test_public_shop_slug_validation_and_uniqueness():
+    r1 = c.post("/auth/register", json={
+        "email": "slugowner1@example.com", "password": "Password123!", "shop_name": "Shop One",
+    })
+    r2 = c.post("/auth/register", json={
+        "email": "slugowner2@example.com", "password": "Password123!", "shop_name": "Shop Two",
+    })
+    h1 = {"Authorization": f"Bearer {r1.json()['access_token']}"}
+    h2 = {"Authorization": f"Bearer {r2.json()['access_token']}"}
+
+    # Reserved slug rejected
+    assert c.put("/me/public-shop", headers=h1, json={"enabled": True, "slug": "admin"}).status_code == 422
+    assert c.put("/me/public-shop", headers=h1, json={"enabled": True, "slug": "download"}).status_code == 422
+    # Bad characters / short slug rejected
+    assert c.put("/me/public-shop", headers=h1, json={"enabled": True, "slug": "a!"}).status_code == 422
+    # Invalid maps URL rejected
+    assert c.put("/me/public-shop", headers=h1, json={
+        "enabled": True, "slug": "shop-one-ok", "maps_url": "javascript:alert(1)",
+    }).status_code == 422
+
+    # Owner 1 claims slug
+    assert c.put("/me/public-shop", headers=h1, json={"enabled": True, "slug": "shop-one-ok"}).status_code == 200
+    # Owner 2 cannot steal the same slug
+    assert c.put("/me/public-shop", headers=h2, json={"enabled": True, "slug": "shop-one-ok"}).status_code == 409
+
+
+def test_referral_rules_and_founding_partner(monkeypatch):
+    r0 = c.post("/auth/register", json={
+        "email": "referrer@example.com", "password": "Password123!", "shop_name": "Star Prints",
+    })
+    assert r0.status_code == 201
+    h0 = {"Authorization": f"Bearer {r0.json()['access_token']}"}
+
+    ref_info = c.get("/me/referral", headers=h0).json()
+    code = ref_info["referral_code"]
+    assert code.startswith("PH") and len(code) >= 8
+    assert ref_info["referral_count"] == 0
+    assert ref_info["founding_partner"] is False
+
+    # Self-referral rejected
+    assert c.post("/me/referral/claim", headers=h0, json={"code": code}).status_code == 400
+    # Unknown code rejected
+    assert c.post("/me/referral/claim", headers=h0, json={"code": "PHUNKNOWN"}).status_code == 404
+
+    # Shop 1 registers with referral code directly
+    r1 = c.post("/auth/register", json={
+        "email": "ref1@example.com", "password": "Password123!", "shop_name": "Ref Shop 1", "referral_code": code,
+    })
+    assert r1.status_code == 201
+    h1 = {"Authorization": f"Bearer {r1.json()['access_token']}"}
+    # Cannot claim a second time
+    assert c.post("/me/referral/claim", headers=h1, json={"code": code}).status_code == 409
+
+    # Shop 2 and Shop 3 claim via /me/referral/claim
+    for i in (2, 3):
+        ri = c.post("/auth/register", json={
+            "email": f"ref{i}@example.com", "password": "Password123!", "shop_name": f"Ref Shop {i}",
+        })
+        hi = {"Authorization": f"Bearer {ri.json()['access_token']}"}
+        assert c.post("/me/referral/claim", headers=hi, json={"code": code}).status_code == 200
+
+    # Referrer now has 3 referrals -> Founding Partner badge unlocked!
+    ref_after = c.get("/me/referral", headers=h0).json()
+    assert ref_after["referral_count"] == 3
+    assert ref_after["founding_partner"] is True
+
+    # Admin overview lists top referrers
+    adm_tok = _admin_token(monkeypatch)
+    ov = c.get("/api/v1/admin/overview", headers={"Authorization": f"Bearer {adm_tok}"}).json()
+    top = ov.get("top_referrers", [])
+    match = [x for x in top if x["referral_code"] == code]
+    assert len(match) == 1
+    assert match[0]["referral_count"] == 3
+    assert match[0]["founding_partner"] is True
+
+
+def test_bridge_customer_page_passes_shop_to_templates_and_opens_receipt():
+    """Template links on the cloud customer page carry the public bridge slug, and ?receipt= shows the receipt."""
+    import os
+
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "bridge_customer.html")
+    with open(path, encoding="utf-8") as f:
+        html = f.read()
+    assert "sendto='+encodeURIComponent(TOKEN)" in html
+    assert "get('receipt')" in html
+    assert "showReceipt([{name:'From template',token:tok}],'',{copies:1" in html
+
+    tok = _register_and_token("bridge-templates-link@example.com")
+    hdr = {"Authorization": f"Bearer {tok}"}
+    ch = c.post("/bridge/channel", headers=hdr, json={"shop_name": "Template Link Shop"}).json()
+    ticket = c.post("/bridge/ws-ticket", headers=hdr).json()["ticket"]
+    with c.websocket_connect("/bridge/ws") as ws:
+        ws.send_json({"type": "auth", "ticket": ticket})
+        assert ws.receive_json()["type"] == "hello"
+        ws.send_json({"type": "crypto", "ecdhPublicJwk": {"kty": "EC", "crv": "P-256", "x": "AAAA", "y": "BBBB"}})
+        assert ws.receive_json()["type"] == "crypto_ack"
+        page = c.get(f"/b/{ch['slug']}")
+        assert page.status_code == 200
+        assert "sendto='+encodeURIComponent(TOKEN)" in page.text
+        assert f'const BRIDGE=' in page.text or "BRIDGE" in page.text

@@ -6,9 +6,13 @@ import {
   Package,
   ShieldCheck,
   Sparkles,
+  X,
   XCircle,
 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { LATEST_RELEASE } from "../content";
+import { AdSlot } from "../components/AdSlot";
+import { DEFAULT_APP_CONFIG, type AppRemoteConfig } from "../lib/api";
 
 function formatDate(iso: string) {
   const d = new Date(`${iso}T00:00:00`);
@@ -73,8 +77,59 @@ const COMPAT_ROWS: readonly CompatRow[] = [
   },
 ];
 
-export function DownloadPage() {
+type StartedFile = {
+  label: string;
+  url: string;
+  filename: string;
+  sizeBytes: number;
+  sha256: string;
+  kind: "dmg" | "exe";
+};
+
+export function DownloadPage({ config = DEFAULT_APP_CONFIG }: { config?: AppRemoteConfig }) {
   const release = LATEST_RELEASE;
+  // Set when a visitor clicks an installer link. The browser download itself is the plain
+  // <a href download> behaviour and is never delayed or intercepted.
+  const [started, setStarted] = useState<StartedFile | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (!started) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    panelRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+    headingRef.current?.focus({ preventScroll: true });
+  }, [started]);
+
+  const onDownloadClick = (file: StartedFile) => () => setStarted(file);
+
+  const files = {
+    win64: {
+      label: "Windows 10 & 11 (64-bit)",
+      url: release.windows.url,
+      filename: release.windows.filename,
+      sizeBytes: release.windows.sizeBytes,
+      sha256: release.windows.sha256,
+      kind: "exe",
+    },
+    win32: {
+      label: "Windows 10 (32-bit)",
+      url: release.windowsX86.url,
+      filename: release.windowsX86.filename,
+      sizeBytes: release.windowsX86.sizeBytes,
+      sha256: release.windowsX86.sha256,
+      kind: "exe",
+    },
+    mac: {
+      label: "macOS (Apple Silicon)",
+      url: release.macos.url,
+      filename: release.macos.filename,
+      sizeBytes: release.macos.sizeBytes,
+      sha256: release.macos.sha256,
+      kind: "dmg",
+    },
+  } satisfies Record<string, StartedFile>;
+
   return (
     <main>
       <header className="page-hero">
@@ -97,7 +152,7 @@ export function DownloadPage() {
             </div>
             <h2>Windows 10 &amp; 11 (64-bit)</h2>
             <p>For 95% of Windows shop PCs (Windows 10 64-bit, Windows 11 64-bit, and Windows 11 ARM64). Uses printers already installed on Windows.</p>
-            <a className="btn" href={release.windows.url} download={release.windows.filename}>
+            <a className="btn" href={release.windows.url} download={release.windows.filename} onClick={onDownloadClick(files.win64)}>
               <DownloadIcon size={18} aria-hidden /> Windows 64-bit (.exe)
             </a>
             <p className="dl-file">{release.windows.filename} · v{release.version} · {formatSize(release.windows.sizeBytes)}</p>
@@ -111,7 +166,7 @@ export function DownloadPage() {
             </div>
             <h2>Windows 10 (32-bit)</h2>
             <p>For older Xerox and counter computers running 32-bit Windows 10. Uses printers already installed on Windows.</p>
-            <a className="btn" href={release.windowsX86.url} download={release.windowsX86.filename}>
+            <a className="btn" href={release.windowsX86.url} download={release.windowsX86.filename} onClick={onDownloadClick(files.win32)}>
               <DownloadIcon size={18} aria-hidden /> Windows 32-bit (.exe)
             </a>
             <p className="dl-file">{release.windowsX86.filename} · v{release.version} · {formatSize(release.windowsX86.sizeBytes)}</p>
@@ -125,13 +180,65 @@ export function DownloadPage() {
             </div>
             <h2>macOS (Apple Silicon)</h2>
             <p>For MacBook, iMac, and Mac mini with Apple M1, M2, M3, or M4 chips. Uses CUPS printers already set up on the Mac.</p>
-            <a className="btn" href={release.macos.url} download={release.macos.filename}>
+            <a className="btn" href={release.macos.url} download={release.macos.filename} onClick={onDownloadClick(files.mac)}>
               <DownloadIcon size={18} aria-hidden /> macOS Apple Silicon (.dmg)
             </a>
             <p className="dl-file">{release.macos.filename} · v{release.version} · {formatSize(release.macos.sizeBytes)}</p>
             <p className="dl-sha" title={release.macos.sha256}>SHA-256: {release.macos.sha256}</p>
           </article>
         </div>
+
+        {started && (
+          <section
+            ref={panelRef}
+            className="dl-started"
+            aria-labelledby="dl-started-title"
+            data-testid="download-started"
+          >
+            <button
+              type="button"
+              className="dl-started-close"
+              aria-label="Close download details"
+              onClick={() => setStarted(null)}
+            >
+              <X size={18} aria-hidden />
+            </button>
+            <div className="dl-started-main">
+              <span className="dl-started-ico" aria-hidden>
+                <CheckCircle2 size={26} />
+              </span>
+              <div className="dl-started-copy">
+                <h2 id="dl-started-title" ref={headingRef} tabIndex={-1}>
+                  Your download has started
+                </h2>
+                <p className="dl-started-file">
+                  <strong>{started.label}</strong> · {started.filename} · v{release.version} · {formatSize(started.sizeBytes)}
+                </p>
+                <p className="dl-started-retry">
+                  Download didn&apos;t start?{" "}
+                  <a href={started.url} download={started.filename}>Click here</a>
+                </p>
+                <p className="dl-sha dl-started-sha" title={started.sha256}>SHA-256: {started.sha256}</p>
+                <div className="dl-started-next">
+                  <p className="dl-started-next-title">Next steps</p>
+                  {started.kind === "dmg" ? (
+                    <ol>
+                      <li>Open the downloaded <code>.dmg</code> file.</li>
+                      <li>Drag <strong>PrintHub</strong> into your <strong>Applications</strong> folder.</li>
+                      <li>Open PrintHub from Applications and sign up inside the app.</li>
+                    </ol>
+                  ) : (
+                    <ol>
+                      <li>Open the downloaded <code>.exe</code> file (check your Downloads folder).</li>
+                      <li>Follow the setup steps, then open PrintHub and sign up inside the app.</li>
+                    </ol>
+                  )}
+                </div>
+              </div>
+            </div>
+            <AdSlot slot="website_download" config={config} className="dl-started-ad" />
+          </section>
+        )}
 
         <section className="dl-compat-section" aria-labelledby="compat-heading">
           <div className="dl-compat-header">

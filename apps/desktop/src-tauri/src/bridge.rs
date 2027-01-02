@@ -327,7 +327,7 @@ pub async fn start_cloud_bridge(
 ) -> Result<BridgeStatus, String> {
     // Keep the local HTTP server (:8791) running alongside Cloud Bridge so /staff
     // mobile links and /hub/v1/* Station PC sync stay live while customers upload over 4G/5G.
-    let _ = &local;
+    let shared_server = Arc::clone(local.inner());
     let shared_bridge_state = Arc::clone(bridge.inner());
     tauri::async_runtime::spawn_blocking(move || {
     let api_base = api_base_url.trim().trim_end_matches('/').to_string();
@@ -420,6 +420,7 @@ pub async fn start_cloud_bridge(
             &inbox_thread,
             max_thread,
             shared_bridge,
+            shared_server,
             running,
             stop,
         );
@@ -495,6 +496,7 @@ fn bridge_supervisor_loop(
     inbox: &PathBuf,
     default_max: usize,
     shared_bridge: SharedBridge,
+    shared_server: SharedServer,
     running: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
 ) {
@@ -525,6 +527,7 @@ fn bridge_supervisor_loop(
             inbox,
             default_max,
             &shared_bridge,
+            &shared_server,
             &running,
             &stop,
             &mut attempt,
@@ -582,6 +585,7 @@ fn run_bridge_session(
     inbox: &PathBuf,
     default_max: usize,
     shared_bridge: &SharedBridge,
+    shared_server: &SharedServer,
     running: &Arc<AtomicBool>,
     stop: &Arc<AtomicBool>,
     attempt: &mut u32,
@@ -599,6 +603,7 @@ fn run_bridge_session(
     let mut opens: HashMap<String, OpenUpload> = HashMap::new();
     let mut active: Option<String> = None;
     let mut crypto_sent = false;
+    let mut last_job_statuses_json = String::new();
     let mut last_activity = Instant::now();
     let mut last_ping_sent = Instant::now();
 
@@ -625,6 +630,32 @@ fn run_bridge_session(
                 break Err(BridgeError::Transient(format!("App ping failed: {e}")));
             }
             last_ping_sent = Instant::now();
+        }
+
+        // Push compact job statuses whenever the staff board changes (no extra polling or timers).
+        if crypto_sent {
+            let status_map = shared_server.lock().ok().map(|st| {
+                let mut m = serde_json::Map::new();
+                for j in st.staff.jobs.iter().take(120) {
+                    if !j.token.is_empty() {
+                        m.insert(
+                            j.token.clone(),
+                            json!({"status": j.status, "tokenNumber": j.token}),
+                        );
+                    }
+                }
+                serde_json::Value::Object(m).to_string()
+            });
+            if let Some(sjson) = status_map {
+                if sjson != last_job_statuses_json {
+                    if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&sjson) {
+                        let _ = socket.send(Message::Text(
+                            json!({"type": "job_statuses", "jobs": parsed}).to_string().into(),
+                        ));
+                    }
+                    last_job_statuses_json = sjson;
+                }
+            }
         }
 
         set_ws_read_timeout(socket.get_mut(), Some(Duration::from_millis(400)));
@@ -750,6 +781,32 @@ fn run_bridge_session(
                                     .into(),
                                 ));
                             }
+                        }
+                    }
+                    "reprint" => {
+                        let id = data.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                        if !id.is_empty() {
+                            let orig = data.get("originalToken").and_then(|v| v.as_str()).unwrap_or("");
+                            let cname = data.get("customerName").and_then(|v| v.as_str()).unwrap_or("");
+                            let opts = data.get("options").cloned().unwrap_or_else(|| json!({}));
+                            let addons = data.get("addons").cloned().unwrap_or_else(|| json!([]));
+                            let reply = match crate::create_reprint_from_staff(
+                                shared_server,
+                                inbox,
+                                orig,
+                                cname,
+                                &opts,
+                                &addons,
+                            ) {
+                                Ok(tok) => json!({"type": "reprint_ack", "id": id, "token": tok}),
+                                Err((expired, msg)) => json!({
+                                    "type": "reprint_err",
+                                    "id": id,
+                                    "expired": expired,
+                                    "error": msg
+                                }),
+                            };
+                            let _ = socket.send(Message::Text(reply.to_string().into()));
                         }
                     }
                     "upload_chunk_meta" => {

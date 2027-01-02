@@ -12,7 +12,7 @@
 html{-webkit-text-size-adjust:100%;min-height:100%;height:auto;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;scroll-padding-top:104px}
 html:has(body.svc-open){overflow:hidden}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;min-height:100dvh;height:auto;overflow-x:clip;display:flex;flex-direction:column;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+body{margin:0;min-height:100vh;min-height:100dvh;height:auto;overflow-x:clip;display:flex;flex-direction:column;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif,"Noto Sans Devanagari","Noto Sans Telugu","Noto Sans Tamil","Noto Sans Kannada","Noto Sans Malayalam","Noto Sans Bengali";background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
 h1,h2,h3,button,input,select{font-family:inherit}
 a{color:var(--p)}
 .top{position:sticky;top:0;z-index:20;flex:none;background:rgba(255,255,255,.96);-webkit-backdrop-filter:saturate(1.6) blur(12px);backdrop-filter:saturate(1.6) blur(12px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
@@ -338,7 +338,13 @@ body.has-sendbar .wrap{padding-bottom:calc(172px + env(safe-area-inset-bottom))}
 .est-total strong{font-size:22px;letter-spacing:-.03em;color:var(--ink);font-variant-numeric:tabular-nums}
 .est-line{margin:4px 0 0;font-size:13px;font-weight:700;color:var(--p-dark);line-height:1.4;overflow-wrap:anywhere}
 .est-note:empty{display:none}
-.est-note{margin:4px 0 0;font-size:11.5px;color:var(--muted);line-height:1.4}
+.est-note{margin:6px 0 0;font-size:11.5px;color:var(--muted);line-height:1.4}
+.est-items{list-style:none;margin:8px 0 0;padding:8px 0 0;border-top:1px dashed #cfe0f7;display:flex;flex-direction:column;gap:4px}
+.est-items:empty{display:none}
+.est-item{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--ink)}
+.est-item-l{min-width:0;overflow-wrap:anywhere}
+.est-item-r{flex:none;font-weight:700;font-variant-numeric:tabular-nums;color:var(--p-dark)}
+.est-item-r.muted{color:var(--muted);font-weight:600}
 
 /* Recent uploads (kept on this phone only) */
 .recent{padding:14px}
@@ -504,6 +510,11 @@ html:has(body.hv-open){overflow:hidden}
 .ix-mute svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ix-mute .on{display:none}.ix-mute.unmuted .on{display:block}.ix-mute.unmuted .off{display:none}
 .ix-stage.fallback .ix-mute{display:none}
+.ix-network{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:32px 16px 16px;text-align:center;background:linear-gradient(135deg,#eaf4ff,#dbeafe 55%,#f0f9ff);color:#172337}
+.ix-network strong{font-size:16px}.ix-network span{font-size:12.5px;color:#526477}
+.ix-disclosure{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;color:#526477}
+.ix-disclosure button{border:0;background:#eaf4ff;color:#005cc5;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer}
+.ix-why{margin:0;font-size:12px;line-height:1.4;color:#526477}
 .ix-fb{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px;text-align:center;background:linear-gradient(135deg,#eaf4ff,#dbeafe 55%,#f0f9ff);color:var(--ink)}
 .ix-stage.fallback .ix-fb{display:flex}
 .ix-fb-ico{width:44px;height:44px;border-radius:14px;background:#fff;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,111,230,.15)}
@@ -837,6 +848,50 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans
 .qr-save-btn:active{background:#f1f6ff}
 .qr-save-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .qr-hint{margin:0;font-size:12px;color:#64748b;line-height:1.4}
+
+.top-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.lang-sel{background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;line-height:1.3;max-width:118px}
+.lang-sel option{color:#0f172a;background:#fff}
+html[data-lang]:not([data-lang="en"]) body{line-height:1.5}
+.ad-compact-body{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:10px;background:linear-gradient(135deg,#f8fbff,#eef6ff);border:1px dashed #bfd8f5;text-align:left;color:#172337;font-size:13px;overflow-wrap:anywhere;box-sizing:border-box}
+.ad-compact-body span{font-size:12px;color:#526477}
+.ad-offline{width:330px;max-width:100%;box-sizing:border-box;margin:28px auto 0}
+.ad-offline .ad-compact-body{min-height:180px;align-items:center;justify-content:center;text-align:center}
+.ad-history{margin:8px 0;text-align:left;box-sizing:border-box;max-width:100%}
+#hv .ad-history:not(#hvList .ad-history){margin-top:14px}
+#screen-form.is-shop-offline #adSlotFooter,#screen-form.is-shop-offline #sampleAdBanner{display:none !important}
+#screen-form:not(.is-shop-offline) #adSlotOffline{display:none !important}
+.ad-slot-bar{flex-wrap:wrap}
+
+/* ===== Ready to collect alert & Print again ===== */
+.rc-ready{background:linear-gradient(135deg,#ecfdf5 0%,#d1fae5 100%);border:2px solid #10b981;border-radius:18px;padding:20px 18px;text-align:center;box-shadow:0 8px 24px rgba(16,185,129,.16);animation:readyPop .35s ease-out}
+.rc-ready.collected{background:linear-gradient(135deg,#f1f5f9 0%,#e2e8f0 100%);border-color:#94a3b8;box-shadow:none}
+@keyframes readyPop{0%{transform:scale(.96);opacity:.4}100%{transform:scale(1);opacity:1}}
+.rc-ready-ico{width:52px;height:52px;border-radius:50%;background:#059669;color:#fff;display:inline-grid;place-items:center;margin:0 auto 10px;box-shadow:0 6px 16px rgba(5,150,105,.28)}
+.rc-ready.collected .rc-ready-ico{background:#475569;box-shadow:none}
+.rc-ready-ico svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.rc-ready-title{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em;color:#065f46}
+.rc-ready.collected .rc-ready-title{color:#1e293b}
+.rc-ready-sub{margin:4px 0 12px;font-size:14px;font-weight:600;color:#047857}
+.rc-ready.collected .rc-ready-sub{color:#475569}
+.rc-ready-tok{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px;background:#fff;border:1.5px solid #6ee7b7;color:#065f46;font-size:16px;font-weight:800;letter-spacing:.02em}
+.rc-notify-row{display:flex;align-items:center;justify-content:center;margin-top:8px}
+.rc-notify-btn{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:13px;font-weight:600;cursor:pointer}
+.rc-notify-btn:hover{background:#f8fafc;border-color:#94a3b8}
+.rc-notify-btn.on{background:#ecfdf5;border-color:#86efac;color:#047857}
+.rc-notify-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.recent-row{flex-wrap:wrap;row-gap:10px}.recent-actions{display:flex;align-items:center;gap:8px;width:100%;justify-content:flex-end;padding-top:8px;border-top:1px solid #f1f5f9}
+.recent-reprint{height:32px;padding:0 10px;border-radius:9px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.recent-reprint:hover{background:#dbeafe}
+.recent-reprint:disabled{opacity:.6;cursor:wait}
+.reprint-notice{margin:0 0 14px;padding:11px 14px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;font-size:13.5px;font-weight:600;line-height:1.45}
+
+/* Free document templates links */
+.templates-link{display:flex;width:100%;max-width:100%;align-items:center;gap:10px;box-sizing:border-box;margin:14px 0 24px;padding:10px 12px;border:1px solid var(--line);background:#fff;color:var(--p-dark,#005cc5);font-size:13px;font-weight:600;line-height:1.5;text-align:left;text-decoration:none;overflow-wrap:anywhere;border-radius:12px}
+.templates-link svg{display:block;width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.templates-link>span{flex:1;min-width:0}
+.templates-link:focus-visible{outline:2px solid var(--p,#006fe6);outline-offset:2px}
+@media print{.templates-link{display:none!important}}
 </style>
 </head>
 <body>
@@ -844,7 +899,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans
   <div class="top-inner">
     <div class="top-row">
       <span class="brand"><span class="svc-brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V4h10v4"></path><rect x="3" y="8" width="18" height="8" rx="2"></rect><path d="M7 13h10v7H7z"></path></svg></span>PrintHub</span>
-      <span class="dot"><i></i>Connected to shop</span>
+      <div class="top-right"><select id="langSel" class="lang-sel" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="te">తెలుగు</option><option value="ta">தமிழ்</option><option value="kn">ಕನ್ನಡ</option><option value="ml">മലയാളം</option><option value="mr">मराठी</option><option value="bn">বাংলা</option></select><span class="dot"><i></i><span id="connDotText">Connected to shop</span></span></div>
     </div>
     <div class="shop-row">
       {{LOGO_SMALL}}
@@ -858,7 +913,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans
 <main class="wrap">
   <section id="screen-form">
     <div class="title-row">
-      <h1 class="h1" id="formTitle" tabindex="-1">Send a file to print</h1>
+      <div class="reprint-notice hidden" id="reprintNotice" role="status"></div>
+    <h1 class="h1" id="formTitle" tabindex="-1">Send a file to print</h1>
       <button type="button" class="hist-btn hidden" id="historyBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>History</span><span class="hist-n" id="histN">0</span></button>
     </div>
     <p class="sub" id="formSub">Send files directly to the shop from your phone.</p>
@@ -869,6 +925,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans
       <p class="offline-copy">This shop's computer isn't connected right now, so new uploads are paused. Keep this page open — it reconnects automatically.</p>
       <button type="button" class="offline-retry" id="offlineRetryBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Check again</span></button>
     </div>
+    <div class="ad-slot ad-offline hidden" id="adSlotOffline" data-ad-slot="customer_offline"></div>
     <div class="card" id="fileCard">
       <div class="name-field">
         <label for="name">Your name <span>(optional)</span></label>
@@ -909,12 +966,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans
         <div class="addon-vars hidden" id="addonVars"></div>
       </div>
       <div class="est hidden" id="estimate" aria-live="polite">
-        <div class="est-total"><span>Estimated total</span><strong id="estTotal"></strong></div>
+        <div class="est-total"><span>Estimated</span><strong id="estTotal"></strong></div>
         <p class="est-line" id="estLine"></p>
+        <ul class="est-items" id="estItems"></ul>
         <p class="est-note" id="estNote"></p>
       </div>
       <p id="price" class="formats" style="margin-top:14px"></p>
     </div>
+
+    <a class="templates-link" id="templatesLinkForm" href="https://printhub.app/templates" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg><span>Need a format? Free templates (resume, affidavit, letters…)</span></a>
 
     <!-- Shop Service Discovery on Upload Screen -->
     <div class="card svc-compact hidden" id="servicesCardForm">
@@ -956,6 +1016,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans
         <svg class="rc-printer" viewBox="0 0 88 72" aria-hidden="true" focusable="false"><path d="M73 14l7-4M76 24h8M74 34l7 3" stroke="#86e0a8" stroke-width="3" stroke-linecap="round"/><rect x="25" y="3" width="30" height="27" rx="3" fill="#fff" stroke="#c7dbfb" stroke-width="1.5"/><path d="M31 10h18M31 15h18M31 20h12" stroke="#dbe7fb" stroke-width="2" stroke-linecap="round"/><rect x="8" y="22" width="64" height="32" rx="8" fill="#3b82f6"/><rect x="8" y="22" width="64" height="14" rx="7" fill="#4f8ff7"/><rect x="25" y="19" width="30" height="8" rx="2" fill="#1d4ed8" opacity=".55"/><circle cx="64" cy="30" r="2.2" fill="#dbeafe"/><path d="M14 46h52v4H14z" fill="#1e40af" opacity=".35"/><rect x="22" y="40" width="36" height="28" rx="3" fill="#fff" stroke="#c7dbfb" stroke-width="1.5"/><circle cx="40" cy="55" r="8" fill="#22c55e"/><path d="M36.2 55.2l2.7 2.7 5-5.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>
 
+      <div class="rc-ready hidden" id="readyBanner" role="status" aria-live="assertive">
+        <span class="rc-ready-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
+        <h2 class="rc-ready-title" id="readyTitle">Ready to collect!</h2>
+        <p class="rc-ready-sub" id="readySub">Your print is ready at the counter.</p>
+        <div class="rc-ready-tok"><span id="readyTokLbl">Token</span> <strong id="readyTokVal"></strong></div>
+      </div>
+      <div class="rc-notify-row hidden" id="notifyRow">
+        <button type="button" class="rc-notify-btn" id="notifyBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="notifyBtnText">Notify me when ready</span></button>
+      </div>
       <div class="rc-summary" id="summaryCard">
       <div class="rc-ref" id="refCard">
         <div class="rc-ref-l">
@@ -996,6 +1065,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans
       </section>
     </div>
 
+    <a class="templates-link" id="templatesLinkReceipt" href="https://printhub.app/templates" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg><span>Need a format? Free templates (resume, affidavit, letters…)</span></a>
+
     <!-- Ad Slot 1: Muted 6-15s Video / 300x250 Waiting Card (100% hidden when ads OFF) -->
     <div class="ad-slot hidden" id="adSlotWaiting" data-ad-slot="customer_waiting_video"></div>
 
@@ -1023,6 +1094,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,sans
     <div class="recent-list" id="hvList"></div>
     <div class="hv-empty hidden" id="hvEmpty"><span class="hv-empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><strong>No recent uploads yet</strong><span class="hv-empty-sub">Files you send to this shop will appear here.</span><button type="button" class="hv-empty-send" id="hvEmptySend">+ Send a file</button></div>
     <p class="recent-note">Saved on this phone for 24 hours.</p>
+    <div class="ad-slot ad-history hidden" id="adSlotHistory" data-ad-slot="customer_history"></div>
     <p class="hv-foot">Powered by <strong>PrintHub</strong></p>
   </div>
 </section>
@@ -1374,6 +1446,22 @@ $('svcBackBtn').onclick=closeServicesView;
 $('svcDoneBtn').onclick=closeServicesView;
 if(location.hash==='#services'){try{history.replaceState(null,'',location.pathname+location.search);}catch{}}
 
+const AD_TEXT={"en": {"label": "Advertisement · Keeps PrintHub free", "why": "Why?", "title": "Print supplies and offers", "sub": "A small sponsor message helps keep PrintHub free"}, "hi": {"label": "विज्ञापन · PrintHub को मुफ़्त रखता है", "why": "क्यों?", "title": "प्रिंट सामग्री और ऑफ़र", "sub": "एक छोटा प्रायोजक संदेश PrintHub को मुफ़्त रखने में मदद करता है"}, "te": {"label": "ప్రకటనలు · PrintHubను ఉచితంగా ఉంచుతాయి", "why": "ఎందుకు?", "title": "ప్రింట్ సామగ్రి మరియు ఆఫర్లు", "sub": "చిన్న స్పాన్సర్ సందేశం PrintHubను ఉచితంగా ఉంచడంలో సహాయపడుతుంది"}, "ta": {"label": "விளம்பரங்கள் · PrintHub-ஐ இலவசமாக வைத்திருக்கின்றன", "why": "ஏன்?", "title": "பிரிண்ட் பொருட்கள் மற்றும் சலுகைகள்", "sub": "ஒரு சிறிய ஸ்பான்சர் செய்தி PrintHub-ஐ இலவசமாக வைத்திருக்க உதவுகிறது"}, "kn": {"label": "ಜಾಹೀರಾತುಗಳು · PrintHub ಅನ್ನು ಉಚಿತವಾಗಿ ಇಡುತ್ತವೆ", "why": "ಏಕೆ?", "title": "ಪ್ರಿಂಟ್ ಸಾಮಗ್ರಿ ಮತ್ತು ಕೊಡುಗೆಗಳು", "sub": "ಚಿಕ್ಕ ಪ್ರಾಯೋಜಕ ಸಂದೇಶವು PrintHub ಅನ್ನು ಉಚಿತವಾಗಿ ಇಡಲು ಸಹಾಯ ಮಾಡುತ್ತದೆ"}, "ml": {"label": "പരസ്യങ്ങൾ · PrintHub സൗജന്യമായി നിലനിർത്തുന്നു", "why": "എന്തുകൊണ്ട്?", "title": "പ്രിന്റ് സാമഗ്രികളും ഓഫറുകളും", "sub": "ഒരു ചെറിയ സ്പോൺസർ സന്ദേശം PrintHub സൗജന്യമായി നിലനിർത്താൻ സഹായിക്കുന്നു"}, "mr": {"label": "जाहिराती · PrintHub मोफत ठेवतात", "why": "का?", "title": "प्रिंट साहित्य आणि ऑफर", "sub": "एक छोटा प्रायोजक संदेश PrintHub मोफत ठेवण्यास मदत करतो"}, "bn": {"label": "বিজ্ঞাপনসমূহ · PrintHub-কে বিনামূল্যে রাখে", "why": "কেন?", "title": "প্রিন্ট সামগ্রী ও অফার", "sub": "একটি ছোট স্পনসর বার্তা PrintHub-কে বিনামূল্যে রাখতে সাহায্য করে"}};
+function adLang(){const l=String(document.documentElement.lang||'en').split('-')[0];return AD_TEXT[l]?l:'en';}
+function localizeAds(){
+  const a=AD_TEXT[adLang()];
+  document.querySelectorAll('.ad-localized-label').forEach(e=>{e.textContent=a.label;});
+  document.querySelectorAll('.ad-slot .ad-why-btn, .ix-disclosure button').forEach(e=>{e.textContent=a.why;});
+  document.querySelectorAll('.ad-compact-title').forEach(e=>{e.textContent=a.title;});
+  document.querySelectorAll('.ad-compact-sub').forEach(e=>{e.textContent=a.sub;});
+}
+function placeHistoryAd(){
+  const ad=$('adSlotHistory'),box=$('hvList');
+  if(!ad||!box)return;
+  const rows=Array.from(box.children).filter(e=>e.classList.contains('recent-row'));
+  if(rows.length){rows[Math.min(3,rows.length)-1].after(ad);}
+  else{const foot=document.querySelector('#hv .hv-foot');if(foot)foot.before(ad);}
+}
 function renderAds(){
   const qs=new URLSearchParams(location.search);
   const preview=qs.get('preview_ads')==='1';
@@ -1387,8 +1475,8 @@ function renderAds(){
     el.classList.remove('hidden');
     el.replaceChildren();
     const bar=document.createElement('div');bar.className='ad-slot-bar';
-    const lbl=document.createElement('span');lbl.textContent='Ad · Keeps Print Hub free';
-    const why=document.createElement('button');why.type='button';why.className='ad-why-btn';why.textContent='Why?';
+    const lbl=document.createElement('span');lbl.className='ad-localized-label';lbl.textContent=AD_TEXT[adLang()].label;
+    const why=document.createElement('button');why.type='button';why.className='ad-why-btn';why.textContent=AD_TEXT[adLang()].why;
     const pop=document.createElement('div');pop.className='ad-why-pop hidden';pop.textContent=note;
     why.onclick=()=>pop.classList.toggle('hidden');
     bar.append(lbl,why);
@@ -1396,6 +1484,14 @@ function renderAds(){
     if(kind==='footer'){
       const box=document.createElement('div');box.className='ad-banner-320';
       box.innerHTML='<div><strong>320×50 Lightweight Banner</strong><div style="color:#526477">Programmatic display slot · zero popups</div></div><span style="font-weight:700;color:#005cc5">Sponsored</span>';
+      el.append(box);
+    }else if(kind==='offline'||kind==='history'){
+      const box=document.createElement('div');box.className='ad-compact-body';
+      const title=document.createElement('strong');title.className='ad-compact-title';title.textContent=AD_TEXT[adLang()].title;
+      const sub=document.createElement('span');sub.className='ad-compact-sub';sub.textContent=AD_TEXT[adLang()].sub;
+      box.append(title,sub);
+      const slot=cfg.slots&&cfg.slots[el.getAttribute('data-ad-slot')];
+      if(slot&&slot.unit_id)el.setAttribute('data-ad-unit-id',String(slot.unit_id));else el.removeAttribute('data-ad-unit-id');
       el.append(box);
     }else{
       const vid=document.createElement('div');vid.className='ad-video-card';
@@ -1405,6 +1501,10 @@ function renderAds(){
   };
   buildSlot($('adSlotFooter'),'footer',showFooter);
   buildSlot($('adSlotWaiting'),'waiting',showWaiting);
+  const slotOn=k=>Boolean(preview||(cfg.adsEnabled&&cfg.shopAdsEnabled!==false&&cfg.slots&&cfg.slots[k]&&cfg.slots[k].enabled));
+  buildSlot($('adSlotOffline'),'offline',slotOn('customer_offline'));
+  buildSlot($('adSlotHistory'),'history',slotOn('customer_history'));
+  placeHistoryAd();
 }
 
 /* ---------- File / ad viewer (lightweight modal) ---------- */
@@ -1715,6 +1815,164 @@ function startPay(tokens){
   });
   payTimer=setInterval(()=>{void refreshPay(tokens).catch(()=>{});},2000);
 }
+
+/* ===== Feature 1 & 2: Ready to collect alert + Print again from history ===== */
+let activeReceiptToken='';
+let activeJobDone=false;
+let readyNotifiedFor='';
+function custT(k,fb){return (typeof window.phT==='function'?window.phT(k):null)||fb;}
+function playReadyChime(){
+  try{
+    const Ctx=window.AudioContext||window.webkitAudioContext;
+    if(!Ctx)return;
+    const ctx=new Ctx();
+    const notes=[523.25,659.25,783.99];
+    notes.forEach((freq,i)=>{
+      const osc=ctx.createOscillator(),g=ctx.createGain();
+      osc.type='sine';osc.frequency.value=freq;
+      const t=ctx.currentTime+i*0.11;
+      g.gain.setValueAtTime(0.001,t);
+      g.gain.exponentialRampToValueAtTime(0.18,t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.001,t+0.24);
+      osc.connect(g);g.connect(ctx.destination);
+      osc.start(t);osc.stop(t+0.25);
+    });
+  }catch{}
+}
+function updateNotifyButton(){
+  const row=$('notifyRow'),btn=$('notifyBtn'),txt=$('notifyBtnText');
+  if(!row||!btn||!txt)return;
+  if(!('Notification' in window)||activeJobDone){row.classList.add('hidden');return;}
+  row.classList.remove('hidden');
+  if(Notification.permission==='granted'){
+    btn.classList.add('on');
+    txt.textContent=custT('notifyOn','Notifications on — we will alert you');
+  }else if(Notification.permission==='denied'){
+    btn.classList.remove('on');
+    txt.textContent=custT('notifyBlocked','Notifications blocked in browser');
+  }else{
+    btn.classList.remove('on');
+    txt.textContent=custT('notifyBtn','Notify me when ready');
+  }
+}
+if($('notifyBtn')){
+  $('notifyBtn').onclick=async()=>{
+    if(!('Notification' in window))return;
+    if(Notification.permission==='default'){
+      try{await Notification.requestPermission();}catch{}
+    }
+    updateNotifyButton();
+  };
+}
+function applyJobStatus(status,tokenNum){
+  const banner=$('readyBanner');
+  if(!banner)return;
+  const s=String(status||'').toLowerCase();
+  const isReady=(s==='ready'||s==='printed');
+  const isDone=(s==='collected'||s==='done');
+  if(!isReady&&!isDone){
+    banner.classList.add('hidden');
+    return;
+  }
+  const tok=String(tokenNum||activeReceiptToken||'');
+  $('readyTokVal').textContent=tok;
+  $('readyTokLbl').textContent=custT('tokenLbl','Token');
+  if(isDone){
+    banner.classList.add('collected');
+    $('readyTitle').textContent=custT('collectedTitle','Order collected');
+    $('readySub').textContent=custT('collectedSub','Thank you for visiting!');
+    activeJobDone=true;
+    stopPay();
+  }else{
+    banner.classList.remove('collected');
+    $('readyTitle').textContent=custT('readyTitle','Ready to collect!');
+    $('readySub').textContent=custT('readySub','Your print is ready at the counter.');
+    if(readyNotifiedFor!==tok){
+      readyNotifiedFor=tok;
+      playReadyChime();
+      try{if(navigator.vibrate)navigator.vibrate([180,90,180]);}catch{}
+      try{
+        if('Notification' in window&&Notification.permission==='granted'){
+          new Notification(custT('readyTitle','Ready to collect!'),{body:custT('tokenLbl','Token')+' '+tok+' — '+custT('readySub','Your print is ready at the counter.')});
+        }
+      }catch{}
+    }
+  }
+  banner.classList.remove('hidden');
+  updateNotifyButton();
+}
+function resetReadyBanner(token){
+  activeReceiptToken=token||'';
+  activeJobDone=false;
+  readyNotifiedFor='';
+  const b=$('readyBanner');
+  if(b){b.classList.add('hidden');b.classList.remove('collected');}
+  updateNotifyButton();
+}
+function prefillSettingsFromRecent(e){
+  const o=(e&&e.opts&&typeof e.opts==='object')?e.opts:{};
+  if(o.copies){copies=Math.max(1,Math.min(200,Number(o.copies)||1));$('copVal').textContent=String(copies);}
+  if(o.colour){
+    colour=o.colour==='colour'?'colour':'bw';
+    document.querySelectorAll('#colour button').forEach(b=>b.classList.toggle('on',b.dataset.v===colour));
+  }
+  if(o.sides){
+    sides=o.sides==='double'?'double':'single';
+    document.querySelectorAll('#sides button').forEach(b=>b.classList.toggle('on',b.dataset.v===sides));
+  }
+  if(o.paper&&$('paper')){$('paper').value=o.paper;}
+  if(o.pagesPerSheet&&$('nup')){$('nup').value=String(o.pagesPerSheet);}
+  if(e&&e.customerName&&$('name')){$('name').value=e.customerName;}
+  updateEstimate();
+  const n=$('reprintNotice');
+  if(n){
+    n.textContent=custT('reprintExpired','Original file was auto-deleted for privacy. Your print settings are prefilled — pick the file again to reprint.');
+    n.classList.remove('hidden');
+  }
+}
+async function reprintRecent(e,btn){
+  if(!e||!e.token)return;
+  const origLabel=btn?btn.textContent:'';
+  if(btn){btn.disabled=true;btn.textContent=custT('reprinting','Sending...');}
+  const opts=(e.opts&&typeof e.opts==='object')?e.opts:{copies:1,colour:'bw',sides:'single',paper:'A4',pagesPerSheet:1};
+  const payload={originalToken:e.token,customerName:e.customerName||'',options:opts,addons:Array.isArray(e.addons)?e.addons:[]};
+  try{
+    const url='/b/'+encodeURIComponent(TOKEN)+'/reprint';
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d=await r.json().catch(()=>({}));
+    if(r.ok&&d.ok&&d.token){
+      closeHistory();
+      const rec=[{name:((e.files&&e.files[0]&&e.files[0].name)||'Reprint'),token:d.token}];
+      saveRecent({
+        token:d.token,
+        files:rec.map(f=>({name:f.name,size:0,token:f.token})),
+        summary:e.summary||modeText(opts),
+        opts,
+        addons:Array.isArray(e.addons)?e.addons:[],
+        estimate:e.estimate||'',
+        estimateLine:e.estimateLine||'',
+        customerName:e.customerName||'',
+        createdAt:Date.now()
+      });
+      showReceipt(rec,e.customerName||'',opts,{mode:e.summary||modeText(opts),addons:Array.isArray(e.addons)?e.addons:[],estimateLine:e.estimateLine||''});
+      return;
+    }
+    if(r.status===410||d.expired){
+      closeHistory();
+      leaveReceipt(true);
+      prefillSettingsFromRecent(e);
+      return;
+    }
+    alert(d.error||d.detail||'Could not reprint right now.');
+  }catch{
+    closeHistory();
+    leaveReceipt(true);
+    prefillSettingsFromRecent(e);
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent=origLabel||custT('printAgain','Print again');}
+  }
+}
+
 function modeText(opts){
   return [opts.paper,opts.colour==='colour'?'Colour':'B&W',opts.sides==='double'?'Double-sided':'Single-sided',
     opts.copies+(opts.copies===1?' copy':' copies'),...(opts.pagesPerSheet>1?[opts.pagesPerSheet+' pages per sheet']:[])].join(' · ');
@@ -1735,6 +1993,7 @@ function showReceipt(received,customerName,opts,extra){
   $('rcBack').classList.toggle('hidden',!extra.fromHistory);
   // Collect under | Ref: PB-xxxx [copy]
   const allTokens=received.map(r=>r.token);
+  resetReadyBanner(allTokens[0]||'');
   $('refCard').classList.toggle('noname',!customerName);
   $('refLbl').textContent=customerName?'Collect under':'Collection reference';
   $('outName').textContent=customerName||'';
@@ -1784,7 +2043,21 @@ function showReceipt(received,customerName,opts,extra){
   renderSampleAds();
   startPay(tokens);
 }
-/* ---------- 5s skippable sponsored interstitial (upload runs in parallel) ---------- */
+/* ---------- 5s skippable sponsored interstitial (upload runs in parallel for sample preview) ---------- */
+function interstitialRealSlot(){
+  const cfg=(typeof ADS_CFG==='object'&&ADS_CFG)?ADS_CFG:null;
+  if(!cfg||cfg.adsEnabled!==true||cfg.shopAdsEnabled===false||cfg.interstitialEnabled===false)return null;
+  const slot=cfg.slots&&cfg.slots.customer_waiting_video;
+  return slot&&slot.enabled===true?slot:null;
+}
+function updateInterstitialAds(d){
+  if(!d||typeof d!=='object'||typeof ADS_CFG!=='object'||!ADS_CFG)return;
+  const signature=()=>JSON.stringify([ADS_CFG.adsEnabled,ADS_CFG.shopAdsEnabled,ADS_CFG.slots&&ADS_CFG.slots.customer_offline,ADS_CFG.slots&&ADS_CFG.slots.customer_history]);
+  const before=signature();
+  for(const k of Object.keys(ADS_CFG))delete ADS_CFG[k];
+  Object.assign(ADS_CFG,d);
+  if(before!==signature()&&typeof renderAds==='function')renderAds();
+}
 const IX_MS=5000;
 const ix={active:false,startedAt:0,timer:0,raf:0,countdownDone:false,uploadDone:false,skipRequested:false,videoEnded:false,video:null,onReady:null,prevFocus:null};
 function ixVideoSrc(){return '/b/sample-ad.mp4';}
@@ -1803,6 +2076,7 @@ function ixRender(){
 }
 function ixMaybeFinish(){
   if(!ix.active||!ix.uploadDone)return;
+  if(ix.videoFailed){const cb=ix.onReady;closeInterstitial();if(cb)cb();return;}
   if((ix.countdownDone&&(ix.skipRequested||ix.videoEnded))){
     const cb=ix.onReady;closeInterstitial();if(cb)cb();
   }
@@ -1816,8 +2090,15 @@ function ixFillBranding(){
   else{if(av.tagName==='IMG'){const sp=document.createElement('span');sp.className='logo-sm';sp.id='ixShopAvatar';sp.setAttribute('aria-hidden','true');av.replaceWith(sp);sp.textContent=(src&&src.textContent.trim())||name.charAt(0).toUpperCase();}
     else av.textContent=(src&&src.textContent.trim())||name.charAt(0).toUpperCase();}
 }
-function openInterstitial(count,onReady){
+function interstitialVideoFailed(v){
+  if(!ix.active||ix.video!==v)return;
+  ix.videoFailed=true;ix.videoEnded=true;ixFallback();
+  if(ix.uploadDone){const cb=ix.onReady;closeInterstitial();if(cb)cb();}
+  else ixRender();
+}
+function openInterstitial(count,onReady,realSlot=null){
   closeInterstitial();
+  ix.real=Boolean(realSlot);ix.videoFailed=false;
   ix.active=true;ix.startedAt=Date.now();ix.countdownDone=false;ix.uploadDone=false;ix.skipRequested=false;ix.videoEnded=false;ix.onReady=onReady;
   ix.prevFocus=document.activeElement;
   ixFillBranding();
@@ -1827,17 +2108,54 @@ function openInterstitial(count,onReady){
   const stage=$('ixStage');stage.classList.remove('fallback');
   stage.querySelectorAll('video').forEach(v=>v.remove());
   const mute=$('ixMute');mute.classList.remove('unmuted');mute.setAttribute('aria-pressed','false');mute.setAttribute('aria-label','Unmute ad');
-  if(!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)){
+  mute.style.display='';
+  const unitId=realSlot&&realSlot.unit_id?String(realSlot.unit_id).trim():'';
+  if(realSlot){
+    const card=$('ixStatus').closest('.ix-card');
+    const bar=document.createElement('div');bar.className='ix-disclosure';
+    const label=document.createElement('span');label.className='ad-localized-label';label.textContent='Advertisement · Keeps PrintHub free';if(typeof AD_TEXT==='object')label.textContent=AD_TEXT[adLang()].label;
+    const why=document.createElement('button');why.type='button';why.textContent=(typeof AD_TEXT==='object')?AD_TEXT[adLang()].why:'Why?';why.setAttribute('aria-expanded','false');
+    const note=document.createElement('p');note.className='ix-why hidden';
+    note.textContent=ADS_CFG.transparencyNote||'Print Hub is 100% free — no monthly rent, no per-print fees. A small ad helps cover server and update costs.';
+    why.onclick=()=>{note.classList.toggle('hidden');why.setAttribute('aria-expanded',String(!note.classList.contains('hidden')));};
+    bar.append(label,why);card.insertBefore(bar,stage);card.insertBefore(note,stage);
+  }
+  if(unitId){
+    // Container for the ad network. No third-party script is embedded here.
+    const box=document.createElement('div');box.className='ix-network';
+    box.setAttribute('data-ad-slot','customer_waiting_video');
+    box.setAttribute('data-ad-unit-id',unitId);
+    box.setAttribute('data-ad-format',String(realSlot.format||'muted-video-15s'));
+    box.setAttribute('data-ad-muted','true');
+    const title=document.createElement('strong');title.textContent='Sponsor message';
+    const sub=document.createElement('span');sub.textContent='Muted sponsor video';
+    box.append(title,sub);
+    box.addEventListener('printhub:ad-error',()=>{
+      if(!ix.active||!box.isConnected)return;
+      ix.videoFailed=true;
+      if(ix.uploadDone){const cb=ix.onReady;closeInterstitial();if(cb)cb();}
+    });
+    stage.insertBefore(box,stage.firstChild);
+    mute.style.display='none';
+  }else if(!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)){
+
     const v=document.createElement('video');
     v.muted=true;v.defaultMuted=true;v.autoplay=true;v.playsInline=true;v.loop=false;v.controls=false;v.preload='auto';v.disablePictureInPicture=true;
     v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
     v.setAttribute('aria-label','Sponsored video (muted)');
-    v.addEventListener('error',()=>{ix.videoEnded=true;ixFallback();ixRender();ixMaybeFinish();});
+    v.addEventListener('error',()=>{
+      if(!ix.active||ix.video!==v)return;
+      if(ix.real){interstitialVideoFailed(v);return;}
+      ix.videoEnded=true;ixFallback();ixRender();ixMaybeFinish();
+    });
+    if(realSlot){mute.style.display='none';v.addEventListener('volumechange',()=>{if(!v.muted)v.muted=true;});}
     v.addEventListener('ended',()=>{ix.videoEnded=true;ixRender();ixMaybeFinish();});
     v.src=ixVideoSrc();
     stage.insertBefore(v,stage.firstChild);
     ix.video=v;
-    try{const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{/* autoplay blocked: keep the poster frame, the 5s timer still runs */});}catch{}
+    try{const pr=v.play();if(pr&&pr.catch)pr.catch((e)=>{/* autoplay blocked: keep the poster frame, the 5s timer still runs */
+      if(ix.real&&e&&e.name==='NotSupportedError')interstitialVideoFailed(v);
+    });}catch{}
   }else{stage.classList.add('fallback');ix.videoEnded=true;}
   $('ix').classList.remove('hidden');
   document.documentElement.style.overflow='hidden';
@@ -1862,6 +2180,7 @@ function closeInterstitial(){
   if(ix.raf){cancelAnimationFrame(ix.raf);ix.raf=0;}
   const stage=$('ixStage');
   stage.querySelectorAll('video').forEach(v=>{try{v.pause();}catch{}v.removeAttribute('src');try{v.load();}catch{}v.remove();});
+  $('ix').querySelectorAll('.ix-network,.ix-disclosure,.ix-why').forEach(el=>el.remove());
   ix.video=null;ix.active=false;ix.onReady=null;
   $('ix').classList.add('hidden');
   document.documentElement.style.overflow='';
@@ -1873,6 +2192,7 @@ $('ixSkip').onclick=()=>{
 };
 $('ixMute').onclick=()=>{
   const v=ix.video;if(!v)return;
+  if(ix.real){v.muted=true;return;}
   v.muted=!v.muted;
   $('ixMute').classList.toggle('unmuted',!v.muted);
   $('ixMute').setAttribute('aria-pressed',String(!v.muted));
@@ -1900,9 +2220,12 @@ $('sendBtn').onclick=async()=>{
   const addonsOut=addonsPayload();
   const addonsShown=addonsDetail();
   const est=computeEstimate();
+  if(RATES&&est.hasAny&&!est.pending){
+    opts.customerEstimate={total:est.total,pages:est.pages,summary:est.shortSummary,hasCounterPriced:Boolean(est.hasCounterPriced||est.unknown)};
+  }
   const sentFiles=[...files];
-  // Ads ON: open the 5s skippable sponsored interstitial while the upload runs in parallel.
-  const useIx=sampleOn();
+  // Sample preview keeps its existing parallel interstitial. Real ads open only after the upload finishes.
+  const useIx=!interstitialRealSlot()&&sampleOn();
   let ixReceipt=null;
   if(useIx)openInterstitial(sentFiles.length,()=>{if(ixReceipt)showReceipt(...ixReceipt);});
   try{
@@ -1915,12 +2238,17 @@ $('sendBtn').onclick=async()=>{
     saveRecent({
       token:received[0].token,
       files:received.map((r,i)=>({name:r.name,size:sentFiles[i].file.size,token:r.token})),
-      summary:mode,addons:addonsShown,estimate:est.totalText,estimateLine:est.line,estimateAmount:(RATES&&!est.pending&&!est.unknown&&est.total>0)?est.total:0,customerName,createdAt:Date.now()
+      summary:mode,opts,addons:addonsShown,estimate:est.totalText,estimateLine:est.line,estimateAmount:(RATES&&!est.pending&&!est.unknown&&est.total>0)?est.total:0,customerName,createdAt:Date.now()
     });
-    if(useIx&&ix.active){ixReceipt=[received,customerName,opts,{mode,addons:addonsShown,estimateLine:est.line,amount:(RATES&&!est.pending&&!est.unknown&&est.total>0)?est.total:0}];interstitialUploadDone();}
+    const realSlot=interstitialRealSlot();
+    if(realSlot){
+      try{openInterstitial(sentFiles.length,()=>{if(ixReceipt)showReceipt(...ixReceipt);},realSlot);}
+      catch{try{closeInterstitial();}catch{}}
+    }
+    if((useIx||realSlot)&&ix.active){ixReceipt=[received,customerName,opts,{mode,addons:addonsShown,estimateLine:est.line,amount:(RATES&&!est.pending&&!est.unknown&&est.total>0)?est.total:0}];interstitialUploadDone();}
     else showReceipt(received,customerName,opts,{mode,addons:addonsShown,estimateLine:est.line,amount:(RATES&&!est.pending&&!est.unknown&&est.total>0)?est.total:0});
   }catch(e){
-    if(useIx)closeInterstitial();
+    closeInterstitial();
     $('screen-form').inert=false;
     err.textContent=e.message||'Could not send. Please check your connection and try again.';
     err.focus();
@@ -1929,6 +2257,8 @@ $('sendBtn').onclick=async()=>{
 };
 function leaveReceipt(reset){
   stopPay();
+  activeReceiptToken='';
+  activeJobDone=false;
   closeViewer();
   $('payBox').classList.add('hidden');
   $('payBox').replaceChildren();
@@ -2025,7 +2355,7 @@ function renderAddons(){
     b.append(nm);
     let pt='';
     if(RATES){
-      if(on)pt='₹'+(addonPrice(s,addonSel.get(s.id))||0);
+      if(on){const ap=addonPrice(s,addonSel.get(s.id))||0;pt=ap>0?('₹'+ap):'✓';}
       else if(vs.length)pt=svcMinPrice(s)>0?('from ₹'+svcMinPrice(s)):'';
       else pt=Number(s.price)>0?('+₹'+s.price):'';
     }else if(on)pt='✓';
@@ -2053,44 +2383,75 @@ function renderAddons(){
 }
 
 /* ---------- Live estimate (print + add-ons) ---------- */
-function printCost(item){
-  if(!RATES||item.pages==null)return null;
+function currentRateInfo(){
   const paper=$('paper').value;
   const mult=paper==='A3'?2:paper==='A5'?0.6:paper==='Legal'?1.5:1;
   const dbl=sides()==='double';
   const col=colour()==='colour';
-  const rate=col?(dbl?(RATES.colourD||RATES.colour):RATES.colour):(dbl?(RATES.bwD||RATES.bw):RATES.bw);
-  const units=dbl?Math.ceil(item.pages/2):item.pages;
-  return Math.max(RATES.min||0,Math.ceil(units*rate*mult*copyCount()));
+  const rate=RATES?(col?(dbl?(RATES.colourD||RATES.colour):RATES.colour):(dbl?(RATES.bwD||RATES.bw):RATES.bw)):0;
+  return {paper,mult,dbl,col,rate,copies:copyCount()};
+}
+function printCost(item){
+  if(!RATES||item.pages==null)return null;
+  const info=currentRateInfo();
+  const units=info.dbl?Math.ceil(item.pages/2):item.pages;
+  return Math.max(RATES.min||0,Math.ceil(units*info.rate*info.mult*info.copies));
 }
 function inr(n){return '₹'+(Math.round(n*100)/100);}
 function computeEstimate(){
   const adds=addonsDetail();
-  const out={hasAny:false,line:'',totalText:'',total:0,pending:false,unknown:false,pages:0,adds};
+  const out={hasAny:false,line:'',shortSummary:'',totalText:'',total:0,pending:false,unknown:false,hasCounterPriced:false,pages:0,adds,items:[]};
   if(!files.length)return out;
   if(!RATES){
     if(adds.length){out.hasAny=true;out.line='Selected add-ons: '+adds.map(a=>a.label).join(', ');}
     return out;
   }
+  const info=currentRateInfo();
   let print=0;
+  let totalUnits=0;
   for(const it of files){
     if(it.pages===undefined){out.pending=true;continue;}
     const c=printCost(it);
     if(c===null){out.unknown=true;continue;}
     print+=c;out.pages+=it.pages;
+    totalUnits+=info.dbl?Math.ceil(it.pages/2):it.pages;
   }
-  const addTotal=adds.reduce((t,a)=>t+a.price,0);
+  const pricedAdds=adds.filter(a=>a.price>0);
+  const counterAdds=adds.filter(a=>!(a.price>0));
+  if(counterAdds.length)out.hasCounterPriced=true;
+  const addTotal=pricedAdds.reduce((t,a)=>t+a.price,0);
   out.total=print+addTotal;
   out.hasAny=true;
-  const parts=[];
-  parts.push(out.unknown||out.pending?'Print: at the counter':'Print: '+inr(print));
-  for(const a of adds)parts.push(a.label+': '+inr(a.price));
-  if(out.unknown||out.pending){
-    out.totalText=adds.length?('Add-ons '+inr(addTotal)+' + print'):'At the counter';
-    out.line=parts.join(' + ');
+  const modeTag=(info.col?'Colour':'B&W')+(info.dbl?' · Double':' · Single')+(info.paper!=='A4'?' · '+info.paper:'');
+  if(out.pending){
+    out.items.push({label:'Print ('+modeTag+')',value:(window.phT?window.phT('countingPages'):'Counting pages…'),muted:true});
+  }else if(out.unknown){
+    out.items.push({label:'Print ('+modeTag+')',value:(window.phT?window.phT('priceAtCounter'):'price at counter'),muted:true});
   }else{
-    out.totalText=inr(out.total);
-    out.line=parts.join(' + ')+' = Estimated total '+out.totalText;
+    const unitWord=info.dbl?(totalUnits===1?'sheet':'sheets'):(out.pages===1?'page':'pages');
+    const unitCount=info.dbl?totalUnits:out.pages;
+    const formula=unitCount+' '+unitWord+' × '+inr(info.rate)+(info.copies>1?' × '+info.copies+' copies':'')+(info.mult!==1?' ('+info.paper+')':'');
+    const minApplied=print>Math.ceil(totalUnits*info.rate*info.mult*info.copies);
+    out.items.push({label:'Print ('+modeTag+') · '+formula+(minApplied?' · min '+inr(RATES.min||0):''),value:inr(print),muted:false});
+    out.shortSummary=formula;
+  }
+  for(const a of adds){
+    if(a.price>0){
+      out.items.push({label:a.label,value:inr(a.price),muted:false});
+      out.shortSummary=(out.shortSummary?out.shortSummary+' + ':'')+a.label+' '+inr(a.price);
+    }else{
+      out.items.push({label:a.label,value:(window.phT?window.phT('priceAtCounter'):'price at counter'),muted:true});
+    }
+  }
+  if(out.pending){
+    out.totalText=addTotal>0?(inr(addTotal)+' + print'):(window.phT?window.phT('calculating'):'Calculating…');
+    out.line='Counting pages for print estimate…';
+  }else if(out.unknown){
+    out.totalText=addTotal>0?(inr(addTotal)+' + print'):(window.phT?window.phT('priceAtCounterCap'):'Price at counter');
+    out.line=addTotal>0?('Add-ons '+inr(addTotal)+' · print pages counted at counter'):(window.phT?window.phT('pagesCountedCounter'):'Pages will be counted at the counter');
+  }else{
+    out.totalText=out.hasCounterPriced?(inr(out.total)+' + counter'):inr(out.total);
+    out.line='('+out.shortSummary+')';
   }
   return out;
 }
@@ -2103,10 +2464,22 @@ function updateEstimate(){
   box.querySelector('.est-total').classList.toggle('hidden',!priced);
   $('estTotal').textContent=priced?e.totalText:'';
   $('estLine').textContent=e.line;
+  const ul=$('estItems');
+  if(ul){
+    ul.replaceChildren();
+    if(priced){
+      for(const it of e.items){
+        const li=document.createElement('li');li.className='est-item';
+        const l=document.createElement('span');l.className='est-item-l';l.textContent=it.label;
+        const r=document.createElement('span');r.className='est-item-r'+(it.muted?' muted':'');r.textContent=it.value;
+        li.append(l,r);ul.append(li);
+      }
+    }
+  }
   $('estNote').textContent=!priced?'':
-    e.pending?'Counting pages…':
-    e.unknown?'Pages confirmed at the counter.':
-    'Based on '+e.pages+(e.pages===1?' page':' pages')+'.';
+    e.pending?'Counting pages… · Final amount confirmed at counter':
+    (e.unknown||e.hasCounterPriced)?'Final amount confirmed at counter (some items priced at counter).':
+    'Final amount confirmed at counter.';
 }
 
 /* ---------- Recent uploads (this phone only, 24 h, no file contents) ---------- */
@@ -2141,6 +2514,8 @@ function renderRecent(){
   $('hvCount').textContent=String(list.length);$('hvCount').classList.toggle('hidden',list.length===0);
   $('hvRetain').classList.toggle('hidden',list.length===0);
   const box=$('hvList');
+  const historyAd=$('adSlotHistory');
+  if(historyAd&&historyAd.parentNode===box){const foot=document.querySelector('#hv .hv-foot');if(foot)foot.before(historyAd);}
   box.replaceChildren();
   for(const e of list){
     const row=document.createElement('div');row.className='recent-row';row.dataset.token=e.token;
@@ -2159,13 +2534,19 @@ function renderRecent(){
     if(e.estimate)bits.push(e.estimate);
     meta.textContent=bits.join(' · ');
     main.append(head,files_,meta);
+    const actions=document.createElement('div');actions.className='recent-actions';
+    const rep=document.createElement('button');rep.type='button';rep.className='recent-reprint';rep.textContent=custT('printAgain','Print again');
+    rep.setAttribute('aria-label',custT('printAgain','Print again')+' '+tok.textContent);
+    rep.onclick=ev=>{ev.stopPropagation();void reprintRecent(e,rep);};
     const open=document.createElement('button');open.type='button';open.className='recent-open';open.textContent='View';
     open.setAttribute('aria-label','View '+tok.textContent);
     open.onclick=ev=>{ev.stopPropagation();openRecent(e);};
+    actions.append(rep,open);
     row.onclick=()=>openRecent(e);
-    row.append(ico,main,open);
+    row.append(ico,main,actions);
     box.append(row);
   }
+  placeHistoryAd();
 }
 function openHistory(){
   renderRecent();
@@ -2211,6 +2592,7 @@ function renderPriceNote(){
 let statusSig=JSON.stringify([shopOn(),SHOP_SERVICES,featuredCount(),RATES]);
 function applyStatus(d){
   if(!d||d.error)return;
+  if(d.ads&&typeof d.ads==='object')updateInterstitialAds(d.ads);
   if(typeof d.shopMode==='boolean')SHOP_MODE=d.shopMode;
   if(typeof d.sampleAdsPreview==='boolean'&&d.sampleAdsPreview!==sampleOn()){SAMPLE_ADS=d.sampleAdsPreview;renderSampleAds();}
   if(typeof d.autoDeletePolicy==='string'){AUTO_DELETE_POLICY=d.autoDeletePolicy;renderPrivacyBadge();}
@@ -2231,7 +2613,7 @@ let statusBusy=false;
 async function refreshStatus(){
   if(statusBusy||document.hidden)return;
   statusBusy=true;
-  try{const r=await fetch('/b/'+encodeURIComponent(TOKEN)+'/status',{cache:'no-store'});if(r.ok)applyBridgeStatus(await r.json());}
+  try{const q=(activeReceiptToken&&!activeJobDone)?('?ref='+encodeURIComponent(activeReceiptToken)):'';const r=await fetch('/b/'+encodeURIComponent(TOKEN)+'/status'+q,{cache:'no-store'});if(r.ok){const st=await r.json();applyBridgeStatus(st);if(st&&st.job&&st.job.status)applyJobStatus(st.job.status,st.job.tokenNumber||activeReceiptToken);}}
   catch{}
   finally{statusBusy=false;}
 }
@@ -2239,6 +2621,17 @@ setInterval(()=>{void refreshStatus();},4000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshStatus();});
 window.addEventListener('focus',()=>{void refreshStatus();});
 window.addEventListener('pageshow',()=>{renderRecent();void refreshStatus();});
+/* Receipt link from the website templates page: ?receipt=PB-1234 shows that token's receipt. */
+(function(){
+  try{
+    var tok=(new URLSearchParams(location.search).get('receipt')||'').trim().slice(0,32);
+    if(!/^PB-\d{3,6}$/i.test(tok))return;
+    var entry=loadRecent().find(function(e){return e.token===tok||(e.files||[]).some(function(f){return f.token===tok;});});
+    if(entry){showReceipt(entry.files.map(function(f){return {name:f.name,token:f.token||entry.token};}),entry.customerName||'',entry.opts||null,{fromHistory:true,mode:entry.summary});}
+    else{showReceipt([{name:'From template',token:tok}],'',{copies:1,colour:'bw',sides:'single',paper:'A4',pagesPerSheet:1},{});}
+    void refreshStatus();
+  }catch(e){}
+})();
 /* ---------- VPS Cloud Bridge transport: ECDH P-256 + HKDF-SHA256 + AES-256-GCM, relayed by the VPS ---------- */
 function b64url(bytes){let bin='';for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 async function encryptForShop(plainBytes,shopPublicJwk){
@@ -2290,6 +2683,7 @@ function setConnState(online){
   document.querySelectorAll('.top .dot, .svc-brand-bar .dot').forEach(d=>{d.classList.toggle('off',!online);d.lastChild.textContent=online?'Connected to shop':'Shop offline';});
   const offScr=$('offlineScreen');
   if(offScr)offScr.classList.toggle('hidden',online);
+  $('screen-form').classList.toggle('is-shop-offline',!online);
   const formTitle=$('formTitle');
   if(formTitle)formTitle.textContent=online?'Send a file to print':'Shop offline';
   const formSub=$('formSub');
@@ -2327,6 +2721,7 @@ function applyBridgeStatus(d){
   applyStatus({
     shopMode:c.shopMode!==false,
     sampleAdsPreview:Boolean(c.sampleAdsEnabled),
+    ads:d.ads,
     autoDeletePolicy:String(c.autoDeletePolicy||'off'),
     services:Array.isArray(c.services)?c.services:[],
     featuredServiceCount:c.featuredServiceCount,
@@ -2344,6 +2739,115 @@ renderAds();
 renderSampleAds();
 renderList();
 renderRecent();
+</script>
+<script>
+(function(){
+  const D={"en":{"templatesLink":"Need a format? Free templates (resume, affidavit, letters…)","readyTitle":"Ready to collect!","readySub":"Your print is ready at the counter.","collectedTitle":"Order collected","collectedSub":"Thank you for visiting!","tokenLbl":"Token","notifyBtn":"Notify me when ready","notifyOn":"Notifications on — we will alert you","notifyBlocked":"Notifications blocked in browser","printAgain":"Print again","reprinting":"Sending...","reprintExpired":"Original file was auto-deleted for privacy. Your print settings are prefilled — pick the file again to reprint.","connected":"Connected to shop","offlineDot":"Shop offline","payCounter":"Pay at the counter","payUpiOrCounter":"Pay by UPI or at the counter","title":"Send a file to print","sub":"Send files directly to the shop from your phone.","history":"History","privacy":"Files auto-deleted after printing","yourName":"Your name","optional":"(optional)","namePh":"Enter your name","tapAdd":"Tap to add files","addAnother":"+ Add another file","printSettings":"Print settings","colour":"Colour","bw":"B&W","sides":"Sides","single":"Single","double":"Double","copies":"Copies","paper":"Paper","pagesPerSheet":"Pages / sheet","previewLayout":"Preview layout","layoutPreview":"Layout preview","addons":"Finishing add-ons","estimated":"Estimated","priceAtCounter":"price at counter","priceAtCounterCap":"Price at counter","finalAtCounter":"Final amount confirmed at counter","countingPages":"Counting pages…","calculating":"Calculating…","pagesCountedCounter":"Pages will be counted at the counter","printLabel":"Print","alsoAvailable":"Also available at this shop","viewAll":"View all","servicesAtShop":"Services at this shop","doneBack":"Done · Back to upload","back":"Back","sendToShop":"Send to shop →","sentDirectly":"Sent directly to the shop","sentSuccess":"File sent successfully","sentSummary":"Your request has been sent to the shop.","collectUnder":"Collect under","refId":"Reference ID","docs":"Documents","sendAnother":"Send another file","backToHistory":"Back to history","recentUploads":"Recent uploads","clear":"Clear","saved24h":"Saved on this phone for 24 hours.","noRecent":"No recent uploads yet","noRecentSub":"Files you send to this shop will appear here.","sendAFile":"+ Send a file","offlineTitle":"Shop is currently offline","offlineCopy":"This shop's computer isn't connected right now, so new uploads are paused. Keep this page open — it reconnects automatically.","checkAgain":"Check again","copied":"Copied","payNowUpi":"Pay via UPI"},"hi":{"templatesLink":"फ़ॉर्मेट चाहिए? मुफ़्त टेम्पलेट (रिज़्यूमे, शपथपत्र, पत्र…)","readyTitle":"लेने के लिए तैयार!","readySub":"आपका प्रिंट काउंटर पर तैयार है।","collectedTitle":"ऑर्डर ले लिया गया","collectedSub":"आने के लिए धन्यवाद!","tokenLbl":"टोकन","notifyBtn":"तैयार होने पर सूचित करें","notifyOn":"सूचना चालू है — तैयार होते ही बताएंगे","notifyBlocked":"ब्राउज़र में सूचना बंद है","printAgain":"फिर से प्रिंट करें","reprinting":"भेज रहे हैं...","reprintExpired":"गोपनीयता के लिए पुरानी फ़ाइल हटा दी गई। आपकी सेटिंग्स भर दी गई हैं — कृपया फ़ाइल फिर चुनें।","connected":"दुकान से जुड़ा है","offlineDot":"दुकान ऑफ़लाइन","payCounter":"काउंटर पर भुगतान करें","payUpiOrCounter":"UPI या काउंटर पर भुगतान करें","title":"प्रिंट के लिए फ़ाइल भेजें","sub":"अपने फोन से सीधे दुकान पर फ़ाइलें भेजें।","history":"हिस्ट्री","privacy":"प्रिंट के बाद फ़ाइलें अपने आप हट जाती हैं","yourName":"आपका नाम","optional":"(वैकल्पिक)","namePh":"अपना नाम लिखें","tapAdd":"फ़ाइल चुनने के लिए टैप करें","addAnother":"+ एक और फ़ाइल जोड़ें","printSettings":"प्रिंट सेटिंग्स","colour":"रंग","bw":"B&W","sides":"तरफ़","single":"एक तरफ़","double":"दोनों तरफ़","copies":"कॉपी","paper":"पेपर","pagesPerSheet":"पेज / शीट","previewLayout":"लेआउट प्रीव्यू","layoutPreview":"लेआउट प्रीव्यू","addons":"अन्य सेवाएं","estimated":"अनुमानित","priceAtCounter":"काउंटर पर रेट","priceAtCounterCap":"काउंटर पर रेट","finalAtCounter":"अंतिम राशि काउंटर पर तय होगी","countingPages":"पेज गिने जा रहे हैं…","calculating":"हिसाब हो रहा है…","pagesCountedCounter":"पेज काउंटर पर गिने जाएंगे","printLabel":"प्रिंट","alsoAvailable":"इस दुकान पर यह भी उपलब्ध है","viewAll":"सभी देखें","servicesAtShop":"इस दुकान की सेवाएं","doneBack":"हो गया · वापस जाएं","back":"वापस","sendToShop":"दुकान पर भेजें →","sentDirectly":"सीधे दुकान पर भेजा जाएगा","sentSuccess":"फ़ाइल सफलतापूर्वक भेजी गई","sentSummary":"आपका प्रिंट ऑर्डर दुकान पर पहुँच गया है।","collectUnder":"नाम","refId":"टोकन / रेफ़रेंस","docs":"फ़ाइलें","sendAnother":"एक और फ़ाइल भेजें","backToHistory":"हिस्ट्री पर वापस","recentUploads":"हाल की भेजी फ़ाइलें","clear":"साफ़ करें","saved24h":"इस फोन पर 24 घंटे तक सेव रहती हैं।","noRecent":"अभी कोई फ़ाइल नहीं भेजी गई","noRecentSub":"आप जो फ़ाइलें भेजेंगे वे यहाँ दिखेंगी।","sendAFile":"+ फ़ाइल भेजें","offlineTitle":"दुकान अभी ऑफ़लाइन है","offlineCopy":"दुकान का कंप्यूटर अभी जुड़ा नहीं है। यह पेज खुला रखें — जुड़ते ही अपने आप चालू हो जाएगा।","checkAgain":"फिर जांचें","copied":"कॉपी हो गया","payNowUpi":"UPI से भुगतान करें"},"te":{"templatesLink":"ఫార్మాట్ కావాలా? ఉచిత టెంప్లేట్లు (రెజ్యూమ్, అఫిడవిట్, లేఖలు…)","readyTitle":"తీసుకోవడానికి సిద్ధంగా ఉంది!","readySub":"మీ ప్రింట్ కౌంటర్ వద్ద సిద్ధంగా ఉంది.","collectedTitle":"ఆర్డర్ తీసుకున్నారు","collectedSub":"వచ్చినందుకు ధన్యవాదాలు!","tokenLbl":"టోకెన్","notifyBtn":"సిద్ధమైనప్పుడు తెలియజేయండి","notifyOn":"నోటిఫికేషన్లు ఆన్‌లో ఉన్నాయి","notifyBlocked":"బ్రౌజర్‌లో నోటిఫికేషన్లు నిరోధించబడ్డాయి","printAgain":"మళ్లీ ప్రింట్ చేయండి","reprinting":"పంపుతోంది...","reprintExpired":"గోప్యత కోసం పాత ఫైల్ తొలగించబడింది. మీ సెట్టింగ్స్ సిద్ధంగా ఉన్నాయి — దయచేసి ఫైల్ మళ్లీ ఎంచుకోండి.","connected":"షాప్‌కు కనెక్ట్ అయింది","offlineDot":"షాప్ ఆఫ్‌లైన్","payCounter":"కౌంటర్ వద్ద చెల్లించండి","payUpiOrCounter":"UPI లేదా కౌంటర్ వద్ద చెల్లించండి","title":"ప్రింట్ కోసం ఫైల్ పంపండి","sub":"మీ ఫోన్ నుండి నేరుగా షాప్‌కు ఫైళ్లు పంపండి.","history":"హిస్టరీ","privacy":"ప్రింట్ తర్వాత ఫైళ్లు ఆటోగా తొలగించబడతాయి","yourName":"మీ పేరు","optional":"(ఐచ్ఛికం)","namePh":"మీ పేరు ఇవ్వండి","tapAdd":"ఫైళ్లు ఎంచుకోవడానికి ట్యాప్ చేయండి","addAnother":"+ మరో ఫైల్ జోడించండి","printSettings":"ప్రింట్ సెట్టింగ్స్","colour":"రంగు","bw":"B&W","sides":"వైపులు","single":"ఒక వైపు","double":"రెండు వైపులా","copies":"కాపీలు","paper":"పేపర్","pagesPerSheet":"పేజీలు / షీట్","previewLayout":"లేఅవుట్ ప్రివ్యూ","layoutPreview":"లేఅవుట్ ప్రివ్యూ","addons":"అదనపు సేవలు","estimated":"అంచనా","priceAtCounter":"కౌంటర్ వద్ద ధర","priceAtCounterCap":"కౌంటర్ వద్ద ధర","finalAtCounter":"తుది మొత్తం కౌంటర్ వద్ద ఖరారు అవుతుంది","countingPages":"పేజీలు లెక్కిస్తోంది…","calculating":"లెక్కిస్తోంది…","pagesCountedCounter":"పేజీలు కౌంటర్ వద్ద లెక్కించబడతాయి","printLabel":"ప్రింట్","alsoAvailable":"ఈ షాప్‌లో ఇవి కూడా ఉన్నాయి","viewAll":"అన్నీ చూడండి","servicesAtShop":"ఈ షాప్ సేవలు","doneBack":"పూర్తయింది · వెనక్కి","back":"వెనక్కి","sendToShop":"షాప్‌కు పంపండి →","sentDirectly":"నేరుగా షాప్‌కు పంపబడుతుంది","sentSuccess":"ఫైల్ విజయవంతంగా పంపబడింది","sentSummary":"మీ ప్రింట్ ఆర్డర్ షాప్‌కు చేరింది.","collectUnder":"పేరు","refId":"రిఫరెన్స్ ID","docs":"ఫైళ్లు","sendAnother":"మరో ఫైల్ పంపండి","backToHistory":"హిస్టరీకి వెళ్ళండి","recentUploads":"ఇటీవలి ఫైళ్లు","clear":"క్లియర్","saved24h":"ఈ ఫోన్‌లో 24 గంటలు సేవ్ అవుతాయి.","noRecent":"ఇంకా ఫైళ్లు పంపలేదు","noRecentSub":"మీరు ఈ షాప్‌కు పంపిన ఫైళ్లు ఇక్కడ కనిపిస్తాయి.","sendAFile":"+ ఫైల్ పంపండి","offlineTitle":"షాప్ ప్రస్తుతం ఆఫ్‌లైన్‌లో ఉంది","offlineCopy":"షాప్ కంప్యూటర్ ఇప్పుడు కనెక్ట్ కాలేదు. ఈ పేజీ తెరిచి ఉంచండి — ఆటోగా కనెక్ట్ అవుతుంది.","checkAgain":"మళ్ళీ చూడు","copied":"కాపీ అయింది","payNowUpi":"UPI ద్వారా చెల్లించండి"},"ta":{"templatesLink":"வடிவம் வேண்டுமா? இலவச வார்ப்புருக்கள் (ரெஸ்யூமே, உறுதிமொழிப் படிவம், கடிதங்கள்…)","readyTitle":"பெறத் தயாராக உள்ளது!","readySub":"உங்கள் பிரிண்ட் கவுண்டரில் தயாராக உள்ளது.","collectedTitle":"ஆர்டர் பெறப்பட்டது","collectedSub":"வருகைக்கு நன்றி!","tokenLbl":"டோக்கன்","notifyBtn":"தயாரானதும் அறிவிக்கவும்","notifyOn":"அறிவிப்புகள் இயக்கத்தில் உள்ளன","notifyBlocked":"உலாவியில் அறிவிப்புகள் தடுக்கப்பட்டுள்ளன","printAgain":"மீண்டும் பிரிண்ட் செய்","reprinting":"அனுப்புகிறது...","reprintExpired":"தனியுரிமைக்காக பழைய கோப்பு நீக்கப்பட்டது. உங்கள் அமைப்புகள் நிரப்பப்பட்டுள்ளன — கோப்பை மீண்டும் தேர்ந்தெடுக்கவும்.","connected":"கடையுடன் இணைந்தது","offlineDot":"கடை ஆஃப்லைன்","payCounter":"கவுண்டரில் செலுத்தவும்","payUpiOrCounter":"UPI அல்லது கவுண்டரில் செலுத்தவும்","title":"பிரிண்ட் செய்ய கோப்பு அனுப்புக","sub":"உங்கள் போனிலிருந்து நேரடியாக கடைக்கு கோப்பு அனுப்புங்கள்.","history":"வரலாறு","privacy":"பிரிண்ட் முடிந்ததும் கோப்புகள் தானாக நீக்கப்படும்","yourName":"உங்கள் பெயர்","optional":"(விருப்பம்)","namePh":"உங்கள் பெயரை உள்ளிடவும்","tapAdd":"கோப்புகளைத் தேர்ந்தெடுக்க தட்டவும்","addAnother":"+ மற்றொரு கோப்பு சேர்","printSettings":"பிரிண்ட் அமைப்புகள்","colour":"நிறம்","bw":"B&W","sides":"பக்கங்கள்","single":"ஒரு பக்கம்","double":"இரு பக்கம்","copies":"நகல்கள்","paper":"தாள்","pagesPerSheet":"பக்கம் / தாள்","previewLayout":"அமைப்பு முன்னோட்டம்","layoutPreview":"அமைப்பு முன்னோட்டம்","addons":"கூடுதல் சேவைகள்","estimated":"மதிப்பீடு","priceAtCounter":"கவுண்டரில் விலை","priceAtCounterCap":"கவுண்டரில் விலை","finalAtCounter":"இறுதித் தொகை கவுண்டரில் உறுதி செய்யப்படும்","countingPages":"பக்கங்கள் எண்ணப்படுகின்றன…","calculating":"கணக்கிடுகிறது…","pagesCountedCounter":"பக்கங்கள் கவுண்டரில் எண்ணப்படும்","printLabel":"பிரிண்ட்","alsoAvailable":"இந்தக் கடையில் கிடைப்பவை","viewAll":"அனைத்தும் பார்","servicesAtShop":"இந்தக் கடை சேவைகள்","doneBack":"முடிந்தது · திரும்பு","back":"பின்செல்","sendToShop":"கடைக்கு அனுப்பு →","sentDirectly":"நேரடியாக கடைக்கு அனுப்பப்படும்","sentSuccess":"கோப்பு வெற்றிகரமாக அனுப்பப்பட்டது","sentSummary":"உங்கள் பிரிண்ட் கோரிக்கை கடைக்குச் சென்றது.","collectUnder":"பெயர்","refId":"குறிப்பு எண்","docs":"கோப்புகள்","sendAnother":"மற்றொரு கோப்பு அனுப்பு","backToHistory":"வரலாற்றுக்குத் திரும்பு","recentUploads":"சமீபத்திய கோப்புகள்","clear":"அழி","saved24h":"இந்த போனில் 24 மணி நேரம் சேமிக்கப்படும்.","noRecent":"சமீபத்திய கோப்புகள் இல்லை","noRecentSub":"நீங்கள் அனுப்பும் கோப்புகள் இங்கே தெரியும்.","sendAFile":"+ கோப்பு அனுப்பு","offlineTitle":"கடை தற்போது ஆஃப்லைனில் உள்ளது","offlineCopy":"கடையின் கணினி இப்போது இணையவில்லை. இந்தப் பக்கத்தைத் திறந்து வைக்கவும் — தானாக இணையும்.","checkAgain":"மீண்டும் சரிபார்","copied":"நகலெடுக்கப்பட்டது","payNowUpi":"UPI மூலம் செலுத்தவும்"},"kn":{"templatesLink":"ಮಾದರಿ ಬೇಕೇ? ಉಚಿತ ಟೆಂಪ್ಲೇಟ್‌ಗಳು (ರೆಸ್ಯೂಮೆ, ಪ್ರಮಾಣ ಪತ್ರ, ಪತ್ರಗಳು…)","readyTitle":"ಪಡೆಯಲು ಸಿದ್ಧವಾಗಿದೆ!","readySub":"ನಿಮ್ಮ ಪ್ರಿಂಟ್ ಕೌಂಟರ್‌ನಲ್ಲಿ ಸಿದ್ಧವಾಗಿದೆ.","collectedTitle":"ಆರ್ಡರ್ ಪಡೆಯಲಾಗಿದೆ","collectedSub":"ಭೇಟಿ ನೀಡಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು!","tokenLbl":"ಟೋಕನ್","notifyBtn":"ಸಿದ್ಧವಾದಾಗ ತಿಳಿಸಿ","notifyOn":"ಸೂಚನೆಗಳು ಆನ್ ಆಗಿವೆ","notifyBlocked":"ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಸೂಚನೆಗಳನ್ನು ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ","printAgain":"ಮತ್ತೆ ಪ್ರಿಂಟ್ ಮಾಡಿ","reprinting":"ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ...","reprintExpired":"ಗೌಪ್ಯತೆಗಾಗಿ ಹಳೆಯ ಫೈಲ್ ಅಳಿಸಲಾಗಿದೆ. ನಿಮ್ಮ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ತುಂಬಲಾಗಿದೆ — ದಯచేసి ಫೈಲ್ ಮತ್ತೆ ಆಯ್ಕೆಮಾಡಿ.","connected":"ಅಂಗಡಿಗೆ ಸಂಪರ್ಕವಾಗಿದೆ","offlineDot":"ಅಂಗಡಿ ಆಫ್‌ಲೈನ್","payCounter":"ಕೌಂಟರ್‌ನಲ್ಲಿ ಪಾವತಿಸಿ","payUpiOrCounter":"UPI ಅಥವಾ ಕೌಂಟರ್‌ನಲ್ಲಿ ಪಾವತಿಸಿ","title":"ಪ್ರಿಂಟ್‌ಗಾಗಿ ಫೈಲ್ ಕಳಿಸಿ","sub":"ನಿಮ್ಮ ಫೋನ್‌ನಿಂದ ನೇರವಾಗಿ ಅಂಗಡಿಗೆ ಫೈಲ್ ಕಳಿಸಿ.","history":"ಇತಿಹಾಸ","privacy":"ಪ್ರಿಂಟ್ ನಂತರ ಫೈಲ್‌ಗಳು ಆಟೋ ಅಳಿಸಲ್ಪಡುತ್ತವೆ","yourName":"ನಿಮ್ಮ ಹೆಸರು","optional":"(ಐಚ್ಛಿಕ)","namePh":"ನಿಮ್ಮ ಹೆಸರು ಹಾಕಿ","tapAdd":"ಫೈಲ್ ಸೇರಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ","addAnother":"+ ಇನ್ನೊಂದು ಫೈಲ್ ಸೇರಿಸಿ","printSettings":"ಪ್ರಿಂಟ್ ಸೆಟ್ಟಿಂಗ್ಸ್","colour":"ಬಣ್ಣ","bw":"B&W","sides":"ಬದಿಗಳು","single":"ಒಂದು ಬದಿ","double":"ಎರಡು ಬದಿ","copies":"ಪ್ರತಿಗಳು","paper":"ಪೇಪರ್","pagesPerSheet":"ಪುಟ / ಶೀಟ್","previewLayout":"ಲೇಔಟ್ ಮುನ್ನೋಟ","layoutPreview":"ಲೇಔಟ್ ಮುನ್ನೋಟ","addons":"ಹೆಚ್ಚುವರಿ ಸೇವೆಗಳು","estimated":"ಅಂದಾಜು","priceAtCounter":"ಕೌಂಟರ್‌ನಲ್ಲಿ ದರ","priceAtCounterCap":"ಕೌಂಟರ್‌ನಲ್ಲಿ ದರ","finalAtCounter":"ಅಂತಿಮ ಮೊತ್ತ ಕೌಂಟರ್‌ನಲ್ಲಿ ಖಚಿತವಾಗುತ್ತದೆ","countingPages":"ಪುಟ ಎಣಿಸಲಾಗುತ್ತಿದೆ…","calculating":"ಲೆಕ್ಕ ಹಾಕುತ್ತಿದೆ…","pagesCountedCounter":"ಪುಟಗಳನ್ನು ಕೌಂಟರ್‌ನಲ್ಲಿ ಎಣಿಸಲಾಗುತ್ತದೆ","printLabel":"ಪ್ರಿಂಟ್","alsoAvailable":"ಈ ಅಂಗಡಿಯಲ್ಲಿ ಇವೂ ಲಭ್ಯ","viewAll":"ಎಲ್ಲಾ ನೋಡಿ","servicesAtShop":"ಈ ಅಂಗಡಿಯ ಸೇವೆಗಳು","doneBack":"ಮುಗಿಯಿತು · ಹಿಂದಕ್ಕೆ","back":"ಹಿಂದೆ","sendToShop":"ಅಂಗಡಿಗೆ ಕಳಿಸಿ →","sentDirectly":"ನೇರವಾಗಿ ಅಂಗಡಿಗೆ ಕಳಿಸಲಾಗುತ್ತದೆ","sentSuccess":"ಫೈಲ್ ಯಶಸ್ವಿಯಾಗಿ ಕಳಿಸಲಾಗಿದೆ","sentSummary":"ನಿಮ್ಮ ಪ್ರಿಂಟ್ ಆರ್ಡರ್ ಅಂಗಡಿಗೆ ತಲುಪಿದೆ.","collectUnder":"ಹೆಸರು","refId":"ರೆಫರೆನ್ಸ್ ID","docs":"ಫೈಲ್‌ಗಳು","sendAnother":"ಇನ್ನೊಂದು ಫೈಲ್ ಕಳಿಸಿ","backToHistory":"ಇತಿಹಾಸಕ್ಕೆ ಹಿಂತಿರುಗಿ","recentUploads":"ಇತ್ತೀಚಿನ ಫೈಲ್‌ಗಳು","clear":"ಅಳಿಸಿ","saved24h":"ಈ ಫೋನ್‌ನಲ್ಲಿ 24 ಗಂಟೆ ಉಳಿಸಲಾಗುತ್ತದೆ.","noRecent":"ಇನ್ನೂ ಫೈಲ್ ಕಳಿಸಿಲ್ಲ","noRecentSub":"ನೀವು ಕಳಿಸಿದ ಫೈಲ್‌ಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.","sendAFile":"+ ಫೈಲ್ ಕಳಿಸಿ","offlineTitle":"ಅಂಗಡಿ ಸದ್ಯ ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿದೆ","offlineCopy":"ಅಂಗಡಿಯ ಕಂಪ್ಯೂಟರ್ ಈಗ ಸಂಪರ್ಕದಲ್ಲಿಲ್ಲ. ಈ ಪುಟ ತೆರೆದಿಡಿ — ತಾನಾಗಿಯೇ ಸಂಪರ್ಕವಾಗುತ್ತದೆ.","checkAgain":"ಮತ್ತೆ ಪರಿಶೀಲಿಸಿ","copied":"ಕಾಪಿ ಆಯಿತು","payNowUpi":"UPI ಮೂಲಕ ಪಾವತಿಸಿ"},"ml":{"templatesLink":"ഒരു ഫോർമാറ്റ് വേണോ? സൗജന്യ ടെംപ്ലേറ്റുകൾ (റെസ്യൂമെ, സത്യവാങ്മൂലം, കത്തുകൾ…)","readyTitle":"വാങ്ങാൻ തയ്യാറാണ്!","readySub":"നിങ്ങളുടെ പ്രിന്റ് കൗണ്ടറിൽ തയ്യാറാണ്.","collectedTitle":"ഓർഡർ കൈപ്പറ്റി","collectedSub":"സന്ദർശിച്ചതിന് നന്ദി!","tokenLbl":"ടോക്കൺ","notifyBtn":"തയ്യാറാകുമ്പോൾ അറിയിക്കുക","notifyOn":"അറിയിപ്പുകൾ ഓൺ ആണ്","notifyBlocked":"ബ്രൗസറിൽ അറിയിപ്പുകൾ ബ്ലോക്ക് ചെയ്തിരിക്കുന്നു","printAgain":"വീണ്ടും പ്രിന്റ് ചെയ്യുക","reprinting":"അയക്കുന്നു...","reprintExpired":"സ്വകാര്യതയ്ക്കായി പഴയ ഫയൽ നീക്കം ചെയ്തു. നിങ്ങളുടെ ക്രമീകരണങ്ങൾ പൂരിപ്പിച്ചിട്ടുണ്ട് — ഫയൽ വീണ്ടും തിരഞ്ഞെടുക്കുക.","connected":"കടയുമായി ബന്ധിപ്പിച്ചു","offlineDot":"കട ഓഫ്‌ലൈൻ","payCounter":"കൗണ്ടറിൽ അടയ്ക്കുക","payUpiOrCounter":"UPI അല്ലെങ്കിൽ കൗണ്ടറിൽ അടയ്ക്കുക","title":"പ്രിന്റിനായി ഫയൽ അയക്കുക","sub":"നിങ്ങളുടെ ഫോണിൽ നിന്ന് നേരിട്ട് കടയിലേക്ക് ഫയലുകൾ അയക്കുക.","history":"ചരിത്രം","privacy":"പ്രിന്റിന് ശേഷം ഫയലുകൾ ഓട്ടോ നീക്കം ചെയ്യും","yourName":"നിങ്ങളുടെ പേര്","optional":"(നിർബന്ധമില്ല)","namePh":"പേര് നൽകുക","tapAdd":"ഫയൽ തിരഞ്ഞെടുക്കാൻ തൊടുക","addAnother":"+ മറ്റൊരു ഫയൽ ചേർക്കുക","printSettings":"പ്രിന്റ് സെറ്റിംഗ്സ്","colour":"നിറം","bw":"B&W","sides":"വശങ്ങൾ","single":"ഒരു വശം","double":"ഇരുവശം","copies":"കോപ്പികൾ","paper":"പേപ്പർ","pagesPerSheet":"പേജ് / ഷീറ്റ്","previewLayout":"ലേഔട്ട് പ്രിവ്യൂ","layoutPreview":"ലേഔട്ട് പ്രിവ്യൂ","addons":"അധിക സേവനങ്ങൾ","estimated":"ഏകദേശ തുക","priceAtCounter":"കൗണ്ടറിൽ നിരക്ക്","priceAtCounterCap":"കൗണ്ടറിൽ നിരക്ക്","finalAtCounter":"അന്തിമ തുക കൗണ്ടറിൽ ഉറപ്പാക്കും","countingPages":"പേജുകൾ എണ്ണുന്നു…","calculating":"കണക്കാക്കുന്നു…","pagesCountedCounter":"പേജുകൾ കൗണ്ടറിൽ എണ്ണും","printLabel":"പ്രിന്റ്","alsoAvailable":"ഈ കടയിൽ ലഭ്യമായവ","viewAll":"എല്ലാം കാണുക","servicesAtShop":"ഈ കടയിലെ സേവനങ്ങൾ","doneBack":"പൂർത്തിയായി · മടങ്ങുക","back":"പിന്നിലേക്ക്","sendToShop":"കടയിലേക്ക് അയക്കുക →","sentDirectly":"നേരിട്ട് കടയിലേക്ക് അയക്കും","sentSuccess":"ഫയൽ വിജയകരമായി അയച്ചു","sentSummary":"നിങ്ങളുടെ പ്രിന്റ് ഓർഡർ കടയിൽ എത്തി.","collectUnder":"പേര്","refId":"റഫറൻസ് ID","docs":"ഫയലുകൾ","sendAnother":"മറ്റൊരു ഫയൽ അയക്കുക","backToHistory":"ചരിത്രത്തിലേക്ക് മടങ്ങുക","recentUploads":"സമീപ ഫയലുകൾ","clear":"മായ്ക്കുക","saved24h":"ഈ ഫോണിൽ 24 മണിക്കൂർ സൂക്ഷിക്കും.","noRecent":"ഫയലുകൾ ഒന്നും അയച്ചിട്ടില്ല","noRecentSub":"നിങ്ങൾ അയക്കുന്ന ഫയലുകൾ ഇവിടെ കാണും.","sendAFile":"+ ഫയൽ അയക്കുക","offlineTitle":"കട ഇപ്പോൾ ഓഫ്‌ലൈനാണ്","offlineCopy":"കടയിലെ കമ്പ്യൂട്ടർ ഇപ്പോൾ ഓൺലൈനല്ല. ഈ പേജ് തുറന്നിടുക — ഓട്ടോയായി ബന്ധിപ്പിക്കും.","checkAgain":"വീണ്ടും പരിശോധിക്കുക","copied":"കോപ്പി ചെയ്തു","payNowUpi":"UPI വഴി അടയ്ക്കുക"},"mr":{"templatesLink":"नमुना हवा आहे? मोफत टेम्पलेट्स (रेझ्युमे, प्रतिज्ञापत्र, पत्रे…)","readyTitle":"घेण्यासाठी तयार!","readySub":"तुमची प्रिंट काउंटरवर तयार आहे.","collectedTitle":"ऑर्डर घेतली","collectedSub":"भेट दिल्याबद्दल धन्यवाद!","tokenLbl":"टोकन","notifyBtn":"तयार झाल्यावर कळवा","notifyOn":"सूचना सुरू आहेत — तयार झाल्यावर कळवू","notifyBlocked":"ब्राउझरमध्ये सूचना बंद आहेत","printAgain":"पुन्हा प्रिंट करा","reprinting":"पाठवत आहे...","reprintExpired":"गोपनीयतेसाठी जुनी फाईल हटवली आहे. तुमची सेटिंग्ज भरली आहेत — कृपया फाईल पुन्हा निवडा.","connected":"दुकानाशी जोडले आहे","offlineDot":"दुकान ऑफलाइन","payCounter":"काउंटरवर पैसे भरा","payUpiOrCounter":"UPI किंवा काउंटरवर पैसे भरा","title":"प्रिंटसाठी फाईल पाठवा","sub":"तुमच्या फोनवरून थेट दुकानात फाईल्स पाठवा.","history":"इतिहास","privacy":"प्रिंटनंतर फाईल्स आपोआप काढल्या जातात","yourName":"तुमचे नाव","optional":"(ऐच्छिक)","namePh":"तुमचे नाव टाका","tapAdd":"फाईल निवडण्यासाठी टॅप करा","addAnother":"+ आणखी फाईल जोडा","printSettings":"प्रिंट सेटिंग्ज","colour":"रंग","bw":"B&W","sides":"बाजू","single":"एक बाजू","double":"दोन्ही बाजू","copies":"प्रती","paper":"पेपर","pagesPerSheet":"पाने / शीट","previewLayout":"लेआउट प्रीव्ह्यू","layoutPreview":"लेआउट प्रीव्ह्यू","addons":"इतर सेवा","estimated":"अंदाजे","priceAtCounter":"काउंटरवर दर","priceAtCounterCap":"काउंटरवर दर","finalAtCounter":"अंतिम रक्कम काउंटरवर निश्चित होईल","countingPages":"पाने मोजत आहे…","calculating":"हिशोब करत आहे…","pagesCountedCounter":"पाने काउंटरवर मोजली जातील","printLabel":"प्रिंट","alsoAvailable":"या दुकानात हेही उपलब्ध","viewAll":"सर्व पहा","servicesAtShop":"या दुकानातील सेवा","doneBack":"झाले · मागे जा","back":"मागे","sendToShop":"दुकानात पाठवा →","sentDirectly":"थेट दुकानात पाठवले जाईल","sentSuccess":"फाईल यशस्वीरित्या पाठवली","sentSummary":"तुमची प्रिंट ऑर्डर दुकानात पोहोचली आहे.","collectUnder":"नाव","refId":"रेफरन्स ID","docs":"फाईल्स","sendAnother":"आणखी फाईल पाठवा","backToHistory":"इतिहासाकडे परत","recentUploads":"अलीकडील फाईल्स","clear":"साफ करा","saved24h":"या फोनवर 24 तास सेव्ह राहतात.","noRecent":"अजून फाईल पाठवलेली नाही","noRecentSub":"तुम्ही पाठवलेल्या फाईल्स येथे दिसतील.","sendAFile":"+ फाईल पाठवा","offlineTitle":"दुकान सध्या ऑफलाइन आहे","offlineCopy":"दुकानाचा संगणक सध्या जोडलेला नाही. हे पेज उघडे ठेवा — आपोआप जोडले जाईल.","checkAgain":"पुन्हा तपासा","copied":"कॉपी झाले","payNowUpi":"UPI द्वारे भरा"},"bn":{"templatesLink":"ফরম্যাট দরকার? বিনামূল্যের টেমপ্লেট (রেজ্যুমে, হলফনামা, চিঠি…)","readyTitle":"সংগ্রহের জন্য প্রস্তুত!","readySub":"আপনার প্রিন্ট কাউন্টারে প্রস্তুত আছে।","collectedTitle":"অর্ডার সংগ্রহ করা হয়েছে","collectedSub":"আসার জন্য ধন্যবাদ!","tokenLbl":"টোকেন","notifyBtn":"প্রস্তুত হলে জানান","notifyOn":"নোটিফিকেশন চালু আছে","notifyBlocked":"ব্রাউজারে নোটিফিকেশন বন্ধ আছে","printAgain":"আবার প্রিন্ট করুন","reprinting":"পাঠানো হচ্ছে...","reprintExpired":"গোপনীয়তার জন্য আগের ফাইল মুছে ফেলা হয়েছে। আপনার সেটিংস পূরণ করা আছে — অনুগ্রহ করে ফাইলটি আবার বেছে নিন।","connected":"দোকানের সাথে যুক্ত","offlineDot":"দোকান অফলাইন","payCounter":"কাউন্টারে পরিশোধ করুন","payUpiOrCounter":"UPI বা কাউন্টারে পরিশোধ করুন","title":"প্রিন্টের জন্য ফাইল পাঠান","sub":"আপনার ফোন থেকে সরাসরি দোকানে ফাইল পাঠান।","history":"ইতিহাস","privacy":"প্রিন্টের পর ফাইল স্বয়ংক্রিয়ভাবে মুছে যায়","yourName":"আপনার নাম","optional":"(ঐচ্ছিক)","namePh":"আপনার নাম লিখুন","tapAdd":"ফাইল বাছতে ট্যাপ করুন","addAnother":"+ আরেকটি ফাইল যোগ করুন","printSettings":"প্রিন্ট সেটিংস","colour":"রঙ","bw":"B&W","sides":"দিক","single":"এক দিক","double":"দুই দিক","copies":"কপি","paper":"পেপার","pagesPerSheet":"পাতা / শিট","previewLayout":"লেআউট প্রিভিউ","layoutPreview":"লেআউট প্রিভিউ","addons":"অন্যান্য সার্ভিস","estimated":"আনুমানিক","priceAtCounter":"কাউন্টারে রেট","priceAtCounterCap":"কাউন্টারে রেট","finalAtCounter":"চূড়ান্ত টাকা কাউন্টারে নিশ্চিত হবে","countingPages":"পাতা গোনা হচ্ছে…","calculating":"হিসাব হচ্ছে…","pagesCountedCounter":"পাতা কাউন্টারে গোনা হবে","printLabel":"প্রিন্ট","alsoAvailable":"এই দোকানে আরও পাওয়া যায়","viewAll":"সব দেখুন","servicesAtShop":"এই দোকানের সার্ভিস","doneBack":"হয়েছে · ফিরে যান","back":"পেছনে","sendToShop":"দোকানে পাঠান →","sentDirectly":"সরাসরি দোকানে পাঠানো হবে","sentSuccess":"ফাইল সফলভাবে পাঠানো হয়েছে","sentSummary":"আপনার প্রিন্ট অর্ডার দোকানে পৌঁছে গেছে।","collectUnder":"নাম","refId":"রেফারেন্স ID","docs":"ফাইল","sendAnother":"আরেকটি ফাইল পাঠান","backToHistory":"ইতিহাসে ফিরুন","recentUploads":"সাম্প্রতিক ফাইল","clear":"পরিষ্কার","saved24h":"এই ফোনে 24 ঘণ্টা সেভ থাকে।","noRecent":"এখনো কোনো ফাইল পাঠানো হয়নি","noRecentSub":"আপনি যে ফাইল পাঠাবেন তা এখানে দেখাবে।","sendAFile":"+ ফাইল পাঠান","offlineTitle":"দোকান এখন অফলাইন আছে","offlineCopy":"দোকানের কম্পিউটার এখন যুক্ত নেই। এই পেজ খোলা রাখুন — স্বয়ংক্রিয়ভাবে যুক্ত হবে।","checkAgain":"আবার দেখুন","copied":"কপি হয়েছে","payNowUpi":"UPI-তে পরিশোধ করুন"}};
+  const VALID=new Set(Object.keys(D));
+  const KEY='ph.custLang';
+  function norm(v){const b=String(v||'').trim().toLowerCase().split(/[-_]/)[0];return VALID.has(b)?b:'';}
+  function pickInitial(){
+    try{const s=norm(localStorage.getItem(KEY));if(s)return s;}catch{}
+    const sl=norm(typeof SHOP_LANG==='string'?SHOP_LANG:(typeof BRIDGE==='object'&&BRIDGE&&BRIDGE.shopLanguage));
+    if(sl&&sl!=='en')return sl;
+    const nav=norm(navigator.language||(navigator.languages&&navigator.languages[0]));
+    if(nav)return nav;
+    return sl||'en';
+  }
+  let cur=pickInitial();
+  function phT(k){return (D[cur]&&D[cur][k])||D.en[k]||k;}
+  window.phT=phT;
+  (function(){
+    var base=(typeof ADS_CFG==='object'&&ADS_CFG&&typeof ADS_CFG.websiteUrl==='string')?ADS_CFG.websiteUrl:'https://printhub.app';
+    var href='https://printhub.app/templates';
+    try{var u=new URL(base);if(u.protocol==='https:'||u.protocol==='http:')href=base.replace(/\/+$/,'')+'/templates';}catch{}
+    try{if(typeof TOKEN==='string'&&TOKEN)href+=(href.indexOf('?')<0?'?':'&')+'sendto='+encodeURIComponent(TOKEN);}catch(e){}
+    document.querySelectorAll('.templates-link').forEach(function(e){e.href=href;});
+  })();
+  window.phApplyLang=function(code){
+    cur=norm(code)||'en';
+    document.documentElement.lang=cur;
+    document.documentElement.dataset.lang=cur;
+    const sel=document.getElementById('langSel');
+    if(sel&&sel.value!==cur)sel.value=cur;
+    const setT=(id,k)=>{const e=document.getElementById(id);if(e)e.textContent=phT(k);};
+    const setQ=(s,k)=>{const e=document.querySelector(s);if(e)e.textContent=phT(k);};
+    setT('formTitle','title');
+    setQ('#screen-form > .sub','sub');
+    setQ('#historyBtn > span:first-of-type','history');
+    setT('privacyBadgeText','privacy');
+    const nl=document.querySelector('label[for="name"]');
+    if(nl)nl.innerHTML=phT('yourName')+' <span>'+phT('optional')+'</span>';
+    const ni=document.getElementById('name');
+    if(ni)ni.placeholder=phT('namePh');
+    setQ('#dropZone strong','tapAdd');
+    setT('addBtn','addAnother');
+    setQ('#settingsCard .card-title','printSettings');
+    const rls=document.querySelectorAll('#settingsCard .row-lbl > span:first-child');
+    if(rls[0])rls[0].textContent=phT('colour');
+    if(rls[1])rls[1].textContent=phT('sides');
+    if(rls[2])rls[2].textContent=phT('copies');
+    if(rls[3])rls[3].textContent=phT('paper');
+    if(rls[4])rls[4].textContent=phT('pagesPerSheet');
+    const cb=document.querySelectorAll('#colour button');
+    if(cb[0])cb[0].textContent=phT('bw');
+    if(cb[1])cb[1].textContent=phT('colour');
+    const sb=document.querySelectorAll('#sides button');
+    if(sb[0])sb[0].textContent=phT('single');
+    if(sb[1])sb[1].textContent=phT('double');
+    setT('togglePreview','previewLayout');
+    setT('previewCap','layoutPreview');
+    setQ('#addonsBox .addons-title','addons');
+    setQ('#estimate .est-total > span','estimated');
+    setT('svcTitleForm','alsoAvailable');
+    setT('viewAllServicesFormLabel','viewAll');
+    setT('viewAllServicesDoneLabel','viewAll');
+    setQ('#servicesCardDone .svc-compact-title','alsoAvailable');
+    setT('svcViewTitle','servicesAtShop');
+    setT('svcDoneBtn','doneBack');
+    setT('sendBtn','sendToShop');
+    document.querySelectorAll('.templates-link').forEach(function(e){
+      const label=e.querySelector('span');
+      if(label)label.textContent=phT('templatesLink');
+    });
+    setQ('#bar .note','sentDirectly');
+    setT('receiptTitle','sentSuccess');
+    setT('receiptSummary','sentSummary');
+    setT('refLbl','collectUnder');
+    setT('refPre','refId');
+    setT('hvTitle','recentUploads');
+    setT('hvClear','clear');
+    setQ('#hvEmpty strong','noRecent');
+    setQ('#hvEmpty .hv-empty-sub','noRecentSub');
+    setT('hvEmptySend','sendAFile');
+    setQ('#offlineScreen .offline-title','offlineTitle');
+    setQ('#offlineScreen .offline-copy','offlineCopy');
+    setQ('#offlineRetryBtn span','checkAgain');
+    const dotTx=document.getElementById('connDotText');
+    if(dotTx){
+      const isOff=(typeof BRIDGE_ONLINE==='boolean')&&!BRIDGE_ONLINE;
+      dotTx.textContent=phT(isOff?'offlineDot':'connected');
+    }
+    const pt=document.getElementById('payTag');
+    if(pt){
+      if(!pt.dataset.payKey&&/^(Pay at the counter|Pay by UPI or at the counter)$/i.test(pt.textContent.trim())){
+        pt.dataset.payKey=pt.textContent.includes('UPI')?'payUpiOrCounter':'payCounter';
+      }
+      if(pt.dataset.payKey)pt.textContent=phT(pt.dataset.payKey);
+    }
+    if(typeof updateEstimate==='function'){try{updateEstimate();}catch{}}
+    if(typeof localizeAds==='function')localizeAds();
+  };
+  const sel=document.getElementById('langSel');
+  if(sel){
+    sel.value=cur;
+    sel.addEventListener('change',function(){
+      try{localStorage.setItem(KEY,sel.value);}catch{}
+      window.phApplyLang(sel.value);
+    });
+  }
+  window.phApplyLang(cur);
+})();
 </script>
 </body>
 </html>

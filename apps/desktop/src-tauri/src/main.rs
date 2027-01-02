@@ -574,6 +574,8 @@ struct InboxMeta {
     /// Finishing add-ons (e.g. Spiral binding) the customer chose; prices were set by the shop config.
     #[serde(default)]
     addons: serde_json::Value,
+    #[serde(default, rename = "reprintOf")]
+    reprint_of: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -592,6 +594,8 @@ pub struct CustomerUpload {
     pub data_base64: String,
     /// Shop-priced finishing add-ons chosen on the customer page (empty array when none).
     pub addons: serde_json::Value,
+    #[serde(rename = "reprintOf", skip_serializing_if = "Option::is_none")]
+    pub reprint_of: Option<String>,
 }
 
 /// Never purge un-ingested customer uploads (files with an unacknowledged `PB-*.json` sidecar)
@@ -698,6 +702,7 @@ async fn take_customer_uploads(app: AppHandle, retention_days: Option<u32>) -> R
                 saved_path: file_path.to_string_lossy().to_string(),
                 data_base64: STANDARD.encode(&bytes),
                 addons: if meta.addons.is_array() { meta.addons } else { serde_json::json!([]) },
+                reprint_of: meta.reprint_of,
             });
         }
         out.sort_by(|a, b| a.token.cmp(&b.token));
@@ -977,6 +982,7 @@ struct ServerConfig {
     sample_ads_preview: bool,
     /// Auto-delete policy for completed/printed files on disk: "off" | "1h" | "6h" | "eod".
     auto_delete_policy: String,
+    shop_language: String,
 }
 
 impl ServerConfig {
@@ -1033,6 +1039,8 @@ struct QrLiveConfig {
     sample_ads_preview: bool,
     #[serde(default)]
     auto_delete_policy: Option<String>,
+    #[serde(default)]
+    shop_language: Option<String>,
     /// Token queue display customization (None = keep the current board settings).
     #[serde(default)]
     queue_display: Option<QueueDisplayConfig>,
@@ -1067,6 +1075,11 @@ fn live_updated_config(old: &ServerConfig, live: QrLiveConfig) -> ServerConfig {
             .as_deref()
             .map(|p| normalize_auto_delete_policy(p).to_string())
             .unwrap_or_else(|| normalize_auto_delete_policy(&old.auto_delete_policy).to_string()),
+        shop_language: live
+            .shop_language
+            .as_deref()
+            .map(normalize_shop_language)
+            .unwrap_or_else(|| normalize_shop_language(&old.shop_language)),
     }
     .normalized()
 }
@@ -1659,17 +1672,166 @@ fn job_status_lookup(shop_token: &str, expected: &str, reference: &str, jobs: &[
         return (403, serde_json::json!({"error": "Invalid shop code"}));
     }
     if let Some(job) = jobs.iter().find(|j| j.token == reference) {
+        let reprint_ok = job
+            .saved_path
+            .as_deref()
+            .map(|p| std::path::Path::new(p).is_file())
+            .unwrap_or(false);
         return (200, serde_json::json!({
             "ref": reference,
             "status": job.status,
-            "paid": job.paid
+            "paid": job.paid,
+            "tokenNumber": job.token,
+            "reprintAvailable": reprint_ok
         }));
     }
     (200, serde_json::json!({
         "ref": reference,
         "status": "received",
-        "paid": false
+        "paid": false,
+        "tokenNumber": reference,
+        "reprintAvailable": false
     }))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReprintPayload {
+    token: String,
+    original_token: String,
+    #[serde(default)]
+    customer_name: String,
+    #[serde(default)]
+    options: serde_json::Value,
+    #[serde(default)]
+    addons: serde_json::Value,
+}
+
+pub(crate) fn create_reprint_from_staff(
+    shared: &SharedServer,
+    inbox: &PathBuf,
+    original_token: &str,
+    customer_name: &str,
+    options: &serde_json::Value,
+    addons: &serde_json::Value,
+) -> Result<String, (bool, String)> {
+    let orig_ref = original_token.trim();
+    if orig_ref.is_empty() {
+        return Err((true, "Original job reference is missing".into()));
+    }
+    let (config_opt, found) = match shared.lock() {
+        Ok(st) => {
+            let job = st
+                .staff
+                .jobs
+                .iter()
+                .find(|j| j.token == orig_ref || j.id == orig_ref)
+                .cloned();
+            (st.config.clone(), job)
+        }
+        Err(_) => return Err((false, "Server state locked".into())),
+    };
+    let Some(job) = found else {
+        return Err((true, "Original file is no longer on the shop computer".into()));
+    };
+    let Some(saved) = job.saved_path.as_deref() else {
+        return Err((true, "Original file was auto-deleted".into()));
+    };
+    let src_path = PathBuf::from(saved);
+    let canon_inbox = std::fs::canonicalize(inbox).map_err(|_| (false, "Inbox unavailable".into()))?;
+    let canon_src = std::fs::canonicalize(&src_path)
+        .map_err(|_| (true, "Original file was auto-deleted".into()))?;
+    if !canon_src.starts_with(&canon_inbox) || !canon_src.is_file() {
+        return Err((true, "Original file was auto-deleted".into()));
+    }
+    let upload_id = uuid::Uuid::new_v4();
+    let filename = if job.title.trim().is_empty() {
+        "reprint.pdf".to_string()
+    } else {
+        job.title.clone()
+    };
+    let dest_path = inbox.join(format!("{upload_id}-{}", safe_name(&filename)));
+    std::fs::copy(&canon_src, &dest_path)
+        .map_err(|_| (false, "Could not copy original file for reprint".into()))?;
+    let lower = filename.to_lowercase();
+    let mime = if lower.ends_with(".pdf") {
+        "application/pdf"
+    } else if lower.ends_with(".png") {
+        "image/png"
+    } else if lower.ends_with(".jpg") || lower.ends_with(".jpeg") {
+        "image/jpeg"
+    } else if lower.ends_with(".webp") {
+        "image/webp"
+    } else {
+        "application/octet-stream"
+    };
+    let new_token = unique_inbox_token(inbox);
+    let parsed_addons: Vec<UploadAddonIn> = serde_json::from_value(addons.clone()).unwrap_or_default();
+    let clean_addons = match config_opt.as_ref() {
+        Some(cfg) => sanitize_addons(cfg, &parsed_addons),
+        None => Vec::new(),
+    };
+    let cname = if customer_name.trim().is_empty() {
+        job.customer_name.clone()
+    } else {
+        customer_name.trim().to_string()
+    };
+    let meta = serde_json::json!({
+        "token": new_token,
+        "filename": filename,
+        "mime": mime,
+        "customerName": cname,
+        "options": options,
+        "addons": clean_addons,
+        "reprintOf": orig_ref,
+        "path": dest_path.to_string_lossy(),
+        "receivedAt": std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+    });
+    let staging = inbox.join(format!("{upload_id}.meta"));
+    let sidecar = inbox.join(format!("PB-{upload_id}.json"));
+    if std::fs::write(&staging, meta.to_string())
+        .and_then(|_| std::fs::rename(&staging, sidecar))
+        .is_err()
+    {
+        let _ = std::fs::remove_file(staging);
+        let _ = std::fs::remove_file(dest_path);
+        return Err((false, "Shop computer could not save the reprint request".into()));
+    }
+    Ok(new_token)
+}
+
+fn handle_reprint(
+    request: &mut tiny_http::Request,
+    shared: &SharedServer,
+    config: &ServerConfig,
+    inbox: &PathBuf,
+) -> tiny_http::Response<std::io::Cursor<Vec<u8>>> {
+    let mut body = String::new();
+    if request.as_reader().take(65536).read_to_string(&mut body).is_err() {
+        return json_response(400, serde_json::json!({"ok": false, "error": "Could not read reprint request"}));
+    }
+    let payload: ReprintPayload = match serde_json::from_str(&body) {
+        Ok(p) => p,
+        Err(_) => return json_response(400, serde_json::json!({"ok": false, "error": "Invalid reprint data"})),
+    };
+    if payload.token != config.token {
+        return json_response(403, serde_json::json!({"ok": false, "error": "Invalid shop code"}));
+    }
+    match create_reprint_from_staff(
+        shared,
+        inbox,
+        &payload.original_token,
+        &payload.customer_name,
+        &payload.options,
+        &payload.addons,
+    ) {
+        Ok(tok) => json_response(200, serde_json::json!({"ok": true, "token": tok, "reprinted": true})),
+        Err((true, msg)) => json_response(410, serde_json::json!({"ok": false, "expired": true, "error": msg})),
+        Err((false, msg)) => json_response(500, serde_json::json!({"ok": false, "expired": false, "error": msg})),
+    }
 }
 
 fn apply_staff_action(
@@ -2086,6 +2248,7 @@ async fn start_local_server(
     lan_only: Option<bool>,
     sample_ads_preview: Option<bool>,
     auto_delete_policy: Option<String>,
+    shop_language: Option<String>,
 ) -> Result<ServerStatus, String> {
     let shared_state = Arc::clone(state.inner());
     tauri::async_runtime::spawn_blocking(move || {
@@ -2135,6 +2298,7 @@ async fn start_local_server(
         featured_service_count: if featured_service_count == Some(4) { 4 } else { 2 },
         sample_ads_preview: sample_ads_preview.unwrap_or(false),
         auto_delete_policy: normalize_auto_delete_policy(auto_delete_policy.as_deref().unwrap_or("off")).to_string(),
+        shop_language: normalize_shop_language(shop_language.as_deref().unwrap_or("en")),
     }
     .normalized());
     let mut guard = shared_state.lock().map_err(|_| "Server state locked".to_string())?;
@@ -2499,7 +2663,9 @@ fn handle_http_request(
                 "upiCollect": pay.collect_ready(),
                 "shopMode": config.shop_mode,
                 "sampleAdsPreview": config.sample_ads_preview,
+                "ads": customer_ads_config(&config),
                 "autoDeletePolicy": normalize_auto_delete_policy(&config.auto_delete_policy),
+                "shopLanguage": normalize_shop_language(&config.shop_language),
                 "services": if config.shop_mode { config.services.clone() } else { Vec::new() },
                 "featuredServiceCount": if config.featured_service_count == 4 { 4 } else { 2 }
             }))
@@ -2507,8 +2673,12 @@ fn handle_http_request(
             json_response(403, serde_json::json!({"error": "Invalid shop code"}))
         }
     } else if method == tiny_http::Method::Get && path == "/api/sample-ad.mp4" {
-        // Tiny (~58 KB) muted 6s sample video ad. Only served while the owner has Sample ads preview ON.
-        if params.get("token").map(|t| t == &config.token).unwrap_or(false) && config.sample_ads_preview {
+        // Tiny (~58 KB) muted 6s sample video ad. Served for Sample ads preview, or for an enabled
+        // video interstitial that has no ad network unit id.
+        let ads = customer_ads_config(&config);
+        let fallback_video = ads["interstitialEnabled"].as_bool().unwrap_or(false)
+            && ads["slots"]["customer_waiting_video"]["unit_id"].as_str().unwrap_or("").trim().is_empty();
+        if params.get("token").map(|t| t == &config.token).unwrap_or(false) && (config.sample_ads_preview || fallback_video) {
             sample_ad_response(request_header(request, "Range").as_deref())
         } else {
             json_response(404, serde_json::json!({"error": "Sample ads are off"}))
@@ -2527,7 +2697,14 @@ fn handle_http_request(
         let header = tiny_http::Header::from_bytes(&b"Content-Type"[..], &b"text/html; charset=utf-8"[..]).unwrap();
         tiny_http::Response::from_string(queue_display_html(&config)).with_header(header)
     } else if method == tiny_http::Method::Get && path == "/api/queue-display" {
-        let body = queue_display_payload(&config.shop_name, true, &staff_snap.jobs, &queue_cfg);
+        let mut body = queue_display_payload(&config.shop_name, true, &staff_snap.jobs, &queue_cfg);
+        // Ads config for the idle sponsor strip (slot queue_display_idle). Defaults to OFF.
+        if let Some(obj) = body.as_object_mut() {
+            let ads: serde_json::Value = serde_json::from_str(config.ads_config_json.trim())
+                .unwrap_or_else(|_| serde_json::json!({"adsEnabled": false, "slots": {}}));
+            obj.insert("ads".into(), ads);
+            obj.insert("sampleAdsPreview".into(), serde_json::Value::Bool(config.sample_ads_preview));
+        }
         json_response(200, body)
     } else if method == tiny_http::Method::Get && path == "/staff" {
         let key = percent_decode(params.get("key").map(String::as_str).unwrap_or(""));
@@ -2650,6 +2827,8 @@ fn handle_http_request(
         }
     } else if method == tiny_http::Method::Post && path == "/api/upload" {
         handle_upload(request, &config, inbox)
+    } else if method == tiny_http::Method::Post && path == "/api/reprint" {
+        handle_reprint(request, shared, &config, inbox)
     } else {
         json_response(404, serde_json::json!({"error": "Not found"}))
     }
@@ -3091,6 +3270,21 @@ fn sample_ad_response(range: Option<&str>) -> tiny_http::Response<std::io::Curso
     resp
 }
 
+/// Customer ads config for the local server. Ads default to OFF.
+fn customer_ads_config(config: &ServerConfig) -> serde_json::Value {
+    let mut ads: serde_json::Value = serde_json::from_str(config.ads_config_json.trim())
+        .ok()
+        .filter(|v: &serde_json::Value| v.is_object())
+        .unwrap_or_else(|| serde_json::json!({"adsEnabled": false, "slots": {}}));
+    let shop_on = ads.get("shopAdsEnabled").and_then(|v| v.as_bool()).unwrap_or(true);
+    let enabled = ads.get("adsEnabled").and_then(|v| v.as_bool()).unwrap_or(false)
+        && shop_on
+        && ads["slots"]["customer_waiting_video"]["enabled"].as_bool().unwrap_or(false);
+    ads["interstitialEnabled"] = serde_json::Value::Bool(enabled);
+    ads["websiteUrl"] = serde_json::Value::String(customer_website_url());
+    ads
+}
+
 fn customer_html(config: &ServerConfig) -> String {
     let pricing_js = if config.shop_mode && config.pricing_enabled {
         format!(
@@ -3118,12 +3312,9 @@ fn customer_html(config: &ServerConfig) -> String {
     };
     let featured_count = if config.featured_service_count == 4 { 4 } else { 2 };
     let auto_del = normalize_auto_delete_policy(&config.auto_delete_policy);
-    let services_js = format!("let SHOP_SERVICES={services_json};let SHOP_FEATURED_COUNT={featured_count};let SHOP_MODE={};let AUTO_DELETE_POLICY={};", config.shop_mode, serde_json::to_string(auto_del).unwrap_or_else(|_| "\"off\"".into()));
-    let ads_raw = if config.ads_config_json.trim().is_empty() {
-        r#"{"adsEnabled":false,"slots":{}}"#.to_string()
-    } else {
-        config.ads_config_json.clone()
-    };
+    let shop_lang = normalize_shop_language(&config.shop_language);
+    let services_js = format!("let SHOP_SERVICES={services_json};let SHOP_FEATURED_COUNT={featured_count};let SHOP_MODE={};let AUTO_DELETE_POLICY={};let SHOP_LANG={};", config.shop_mode, serde_json::to_string(auto_del).unwrap_or_else(|_| "\"off\"".into()), serde_json::to_string(&shop_lang).unwrap_or_else(|_| "\"en\"".into()));
+    let ads_raw = customer_ads_config(config).to_string().replace("</", "<\\/");
     let ads_js = format!("const ADS_CFG={ads_raw};let SAMPLE_ADS={};", config.sample_ads_preview);
     include_str!("customer_upload.html")
         .replace("{{SHOP}}", &html_escape(&config.shop_name))
@@ -3304,6 +3495,20 @@ fn queue_display_html(config: &ServerConfig) -> String {
 }
 
 // ---------------------------------------------------------------- auto-delete privacy timer
+pub(crate) fn normalize_shop_language(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().split(['-', '_']).next().unwrap_or("en") {
+        "hi" => "hi",
+        "te" => "te",
+        "ta" => "ta",
+        "kn" => "kn",
+        "ml" => "ml",
+        "mr" => "mr",
+        "bn" => "bn",
+        _ => "en",
+    }
+    .to_string()
+}
+
 pub(crate) fn normalize_auto_delete_policy(raw: &str) -> &'static str {
     match raw.trim().to_ascii_lowercase().as_str() {
         "1h" => "1h",
@@ -3567,6 +3772,77 @@ async fn open_download_url(url: String) -> Result<(), String> {
             Ok(code) if code.success() || cfg!(target_os = "windows") => Ok(()),
             Ok(_) => Err("The browser did not open the download link.".into()),
             Err(e) => Err(format!("Could not open the browser: {e}")),
+        }
+    })
+    .await
+    .map_err(|e| format!("Task join error: {e}"))?
+}
+
+
+/// PrintHub website origin for Help Center / What's new links.
+fn customer_website_url() -> String {
+    let base = option_env!("PRINTHUB_WEBSITE_URL")
+        .filter(|v| !v.trim().is_empty())
+        .or_else(|| option_env!("VITE_WEBSITE_URL").filter(|v| !v.trim().is_empty()))
+        .unwrap_or("https://printhub.app")
+        .trim()
+        .trim_end_matches('/');
+    let lower = base.to_ascii_lowercase();
+    if lower.starts_with("https://") || lower.starts_with("http://") {
+        base.to_string()
+    } else {
+        "https://printhub.app".to_string()
+    }
+}
+
+/// Build with PRINTHUB_WEBSITE_URL to match the desktop VITE_WEBSITE_URL. Default: https://printhub.app
+fn website_origin() -> String {
+    option_env!("PRINTHUB_WEBSITE_URL")
+        .unwrap_or("https://printhub.app")
+        .trim()
+        .trim_end_matches('/')
+        .to_ascii_lowercase()
+}
+
+fn website_origin_allowed(lower: &str) -> bool {
+    let origin = website_origin();
+    if !(origin.starts_with("https://") || origin.starts_with("http://")) {
+        return false;
+    }
+    lower == origin || lower.starts_with(&(origin.clone() + "/")) || lower.starts_with(&(origin + "#")) || lower.starts_with(&(website_origin() + "?"))
+}
+
+fn validate_external_url(url: &str) -> Result<(), String> {
+    let lower = url.to_ascii_lowercase();
+    let allowed = lower.starts_with("https://wa.me/")
+        || lower.starts_with("https://api.whatsapp.com/")
+        || website_origin_allowed(&lower);
+    if !allowed
+        || url.len() > 4096
+        || url.chars().any(|c| c.is_whitespace() || c.is_control() || c == '<' || c == '>' || c == '"' || c == '\'')
+    {
+        return Err("Only WhatsApp links (https://wa.me/ or https://api.whatsapp.com/) can be opened.".into());
+    }
+    Ok(())
+}
+
+/// Open an allowlisted external link (WhatsApp click-to-chat) in the default browser.
+#[tauri::command]
+async fn open_external_url(url: String) -> Result<(), String> {
+    validate_external_url(&url)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "macos")]
+        let status = std::process::Command::new("open").arg(&url).status();
+        #[cfg(target_os = "windows")]
+        let status = std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", &url])
+            .status();
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        let status = std::process::Command::new("xdg-open").arg(&url).status();
+        match status {
+            Ok(code) if code.success() || cfg!(target_os = "windows") => Ok(()),
+            Ok(_) => Err("Could not open WhatsApp in your browser.".into()),
+            Err(e) => Err(format!("Could not open browser: {e}")),
         }
     })
     .await
@@ -3993,12 +4269,223 @@ async fn set_launch_on_startup(enabled: bool) -> Result<bool, String> {
         .map_err(|e| format!("Task join error: {e}"))?
 }
 
+
+/// The URL to open in the system browser for a new-window request, if it is an http(s) URL.
+fn popup_browser_url(url: &tauri::Url) -> Option<String> {
+    if !matches!(url.scheme(), "http" | "https") {
+        return None;
+    }
+    if url.host_str().map_or(true, |h| h.is_empty())
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return None;
+    }
+    let value = url.as_str();
+    if value.len() > 4096 || value.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return None;
+    }
+    Some(value.to_string())
+}
+
+fn same_origin(url: &tauri::Url, base: &tauri::Url) -> bool {
+    url.scheme() == base.scheme()
+        && url.host_str().is_some()
+        && url.host_str() == base.host_str()
+        && url.port() == base.port()
+        && url.username().is_empty()
+        && url.password().is_none()
+}
+
+/// The main window may only load the app's own bundled origin, or the Vite dev server in dev builds.
+fn app_navigation_allowed(url: &tauri::Url, windows: bool, dev: Option<&tauri::Url>) -> bool {
+    let own = tauri::Url::parse(if windows {
+        "http://tauri.localhost/"
+    } else {
+        "tauri://localhost/"
+    })
+    .expect("valid app origin");
+    if same_origin(url, &own) {
+        return true;
+    }
+    dev.map_or(false, |d| same_origin(url, d))
+}
+
+/// Content that may load inside an embedded frame (ads, PDF previews, printing).
+/// Never allowed for the main frame itself.
+#[cfg(any(target_os = "macos", test))]
+fn embedded_navigation_allowed(url: &tauri::Url) -> bool {
+    match url.scheme() {
+        "about" => matches!(url.as_str(), "about:blank" | "about:srcdoc"),
+        "https" => url.host_str().is_some() && url.username().is_empty() && url.password().is_none(),
+        "data" | "blob" => true,
+        _ => false,
+    }
+}
+
+/// The project has no opener or shell plugin; use the same OS launchers as the other commands.
+fn open_popup_in_browser(url: String) {
+    std::thread::spawn(move || {
+        #[cfg(target_os = "macos")]
+        let mut cmd = Command::new("open");
+        #[cfg(target_os = "windows")]
+        let mut cmd = {
+            use std::os::windows::process::CommandExt;
+            let mut c = Command::new("rundll32");
+            c.arg("url.dll,FileProtocolHandler");
+            c.creation_flags(0x08000000); // CREATE_NO_WINDOW
+            c
+        };
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        let mut cmd = Command::new("xdg-open");
+        if let Err(e) = cmd.arg(&url).status() {
+            eprintln!("PrintHub: could not open link in the system browser: {e}");
+        }
+    });
+}
+
+/// A click on a GAM ad (or another link) requests a new window.
+/// Forward http(s) links to the system browser and always deny the in-app window.
+fn handle_new_window<R: tauri::Runtime>(url: &tauri::Url) -> tauri::webview::NewWindowResponse<R> {
+    if let Some(target) = popup_browser_url(url) {
+        open_popup_in_browser(target);
+    }
+    tauri::webview::NewWindowResponse::Deny
+}
+
+/// macOS WKWebView calls Tauri's navigation handler for both the main frame and subframes.
+/// Record which kind of frame is navigating so embedded ads and previews still load,
+/// while the main frame remains limited to the app's own origin.
+#[cfg(target_os = "macos")]
+mod macos_frames {
+    use std::cell::Cell;
+    use std::ffi::{c_char, c_void};
+    use std::sync::atomic::{AtomicPtr, Ordering};
+
+    type Id = *mut c_void;
+    type Decision = unsafe extern "C" fn(Id, Id, Id, Id, Id);
+    type MsgSend = unsafe extern "C" fn();
+
+    #[link(name = "objc")]
+    extern "C" {
+        fn sel_registerName(name: *const c_char) -> Id;
+        fn object_getClass(obj: Id) -> Id;
+        fn class_getInstanceMethod(cls: Id, name: Id) -> Id;
+        fn method_getImplementation(m: Id) -> Id;
+        fn method_setImplementation(m: Id, imp: Id) -> Id;
+        fn objc_msgSend();
+    }
+
+    static ORIGINAL: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
+
+    thread_local! {
+        static SUBFRAME: Cell<bool> = const { Cell::new(false) };
+    }
+
+    unsafe fn sel(name: &[u8]) -> Id {
+        sel_registerName(name.as_ptr() as *const c_char)
+    }
+
+    unsafe fn send_id(obj: Id, name: &[u8]) -> Id {
+        if obj.is_null() {
+            return std::ptr::null_mut();
+        }
+        let send = std::mem::transmute::<MsgSend, unsafe extern "C" fn(Id, Id) -> Id>(objc_msgSend);
+        send(obj, sel(name))
+    }
+
+    unsafe fn is_main_frame(frame: Id) -> bool {
+        let send = std::mem::transmute::<MsgSend, unsafe extern "C" fn(Id, Id) -> i8>(objc_msgSend);
+        send(frame, sel(b"isMainFrame\0")) != 0
+    }
+
+    unsafe extern "C" fn decide(this: Id, cmd: Id, webview: Id, action: Id, handler: Id) {
+        struct Restore(bool);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                SUBFRAME.with(|c| c.set(self.0));
+            }
+        }
+        let frame = send_id(action, b"targetFrame\0");
+        let subframe = !frame.is_null() && !is_main_frame(frame);
+        let _restore = Restore(SUBFRAME.with(|c| c.replace(subframe)));
+        let original = ORIGINAL.load(Ordering::SeqCst);
+        if !original.is_null() {
+            let f = std::mem::transmute::<*mut c_void, Decision>(original);
+            f(this, cmd, webview, action, handler);
+        }
+    }
+
+    pub fn in_subframe() -> bool {
+        SUBFRAME.with(|c| c.get())
+    }
+
+    pub fn install(webview: &tauri::webview::PlatformWebview) {
+        if !ORIGINAL.load(Ordering::SeqCst).is_null() {
+            return;
+        }
+        unsafe {
+            let delegate = send_id(webview.inner(), b"navigationDelegate\0");
+            if delegate.is_null() {
+                return;
+            }
+            let cls = object_getClass(delegate);
+            let method = class_getInstanceMethod(
+                cls,
+                sel(b"webView:decidePolicyForNavigationAction:decisionHandler:\0"),
+            );
+            if method.is_null() {
+                return;
+            }
+            let original = method_getImplementation(method);
+            if original.is_null() {
+                return;
+            }
+            // If this hook cannot be installed, every navigation stays restricted to the app origin.
+            ORIGINAL.store(original, Ordering::SeqCst);
+            method_setImplementation(method, decide as *mut c_void);
+        }
+    }
+}
+
+fn main_navigation(url: &tauri::Url, dev: Option<&tauri::Url>) -> bool {
+    if app_navigation_allowed(url, cfg!(target_os = "windows"), dev) {
+        return true;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if macos_frames::in_subframe() {
+            return embedded_navigation_allowed(url);
+        }
+    }
+    false
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(SharedServer::default())
         .manage(bridge::SharedBridge::default())
         .setup(|app| {
+            // Create the main window here (tauri.conf.json sets "create": false) so Tauri's
+            // supported new-window and navigation handlers can be attached on every platform.
+            let dev_url = if tauri::is_dev() {
+                match &app.config().build.dev_url {
+                    Some(url) => Some(url.clone()),
+                    None => None,
+                }
+            } else {
+                None
+            };
+            for window_config in &app.config().app.windows {
+                if window_config.label == "main" {
+                    let dev = dev_url.clone();
+                    tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?
+                        .on_navigation(move |url| main_navigation(url, dev.as_ref()))
+                        .on_new_window(|url, _features| handle_new_window(&url))
+                        .build()?;
+                }
+            }
             if let Ok(path) = hub_state_path(app.handle()) {
                 if let Some(srv) = app.try_state::<SharedServer>() {
                     if let Ok(mut g) = srv.lock() {
@@ -4014,6 +4501,10 @@ fn main() {
                 if let Ok(mut g) = srv.lock() {
                     g.auto_delete.policy = load_auto_delete_pref(app.handle());
                 }
+            }
+            #[cfg(target_os = "macos")]
+            if let Some(win) = app.get_webview_window("main") {
+                win.with_webview(|webview| macos_frames::install(&webview))?;
             }
             spawn_ui_watchdog(app.handle().clone());
             spawn_auto_delete_worker(app.handle().clone());
@@ -4076,7 +4567,8 @@ fn main() {
             run_auto_delete_now,
             get_auto_delete_status,
             open_local_url,
-            open_download_url
+            open_download_url,
+            open_external_url
         ])
         .build(tauri::generate_context!())
         .expect("error while building PrintHub")
@@ -4101,6 +4593,68 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn popup_url_filter_allows_only_http_and_https() {
+        let parse = |u: &str| tauri::Url::parse(u).unwrap();
+        assert_eq!(
+            popup_browser_url(&parse("https://www.googleadservices.com/pagead/aclk?sa=L&adurl=https%3A%2F%2Fexample.com")).as_deref(),
+            Some("https://www.googleadservices.com/pagead/aclk?sa=L&adurl=https%3A%2F%2Fexample.com")
+        );
+        assert_eq!(
+            popup_browser_url(&parse("http://example.com/offer")).as_deref(),
+            Some("http://example.com/offer")
+        );
+        for blocked in [
+            "about:blank",
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "data:text/html,<h1>hi</h1>",
+            "blob:https://example.com/1234",
+            "mailto:someone@example.com",
+            "tauri://localhost/",
+            "ftp://example.com/file",
+            "ms-settings:privacy",
+            "https://user:pass@example.com/",
+        ] {
+            assert!(popup_browser_url(&parse(blocked)).is_none(), "{blocked}");
+        }
+        let long = format!("https://example.com/{}", "a".repeat(4096));
+        assert!(popup_browser_url(&parse(&long)).is_none());
+        assert!(matches!(
+            handle_new_window::<tauri::Wry>(&parse("file:///etc/passwd")),
+            tauri::webview::NewWindowResponse::Deny
+        ));
+    }
+
+    #[test]
+    fn main_window_navigation_stays_on_app_origin() {
+        let parse = |u: &str| tauri::Url::parse(u).unwrap();
+        let dev = parse("http://localhost:5173");
+        assert!(app_navigation_allowed(&parse("tauri://localhost/index.html"), false, None));
+        assert!(app_navigation_allowed(&parse("http://tauri.localhost/#/settings"), true, None));
+        assert!(app_navigation_allowed(&parse("http://localhost:5173/src/main.tsx"), false, Some(&dev)));
+        for blocked in [
+            "https://example.com/",
+            "https://securepubads.g.doubleclick.net/",
+            "http://tauri.localhost.example.com/",
+            "http://tauri.localhost:8080/",
+            "http://localhost:5173/",
+            "http://localhost:5174/",
+            "tauri://evil/index.html",
+            "file:///etc/passwd",
+            "about:srcdoc",
+            "data:text/html,hello",
+            "javascript:alert(1)",
+        ] {
+            assert!(!app_navigation_allowed(&parse(blocked), false, None), "{blocked}");
+            assert!(!app_navigation_allowed(&parse(blocked), true, None), "{blocked}");
+        }
+        assert!(!app_navigation_allowed(&parse("http://localhost:5174/"), false, Some(&dev)));
+        assert!(embedded_navigation_allowed(&parse("about:srcdoc")));
+        assert!(embedded_navigation_allowed(&parse("https://tpc.googlesyndication.com/")));
+        assert!(!embedded_navigation_allowed(&parse("file:///etc/passwd")));
+    }
 
     #[test]
     fn original_recovery_is_limited_to_supported_files_in_the_inbox() {
@@ -4452,7 +5006,13 @@ mod tests {
         };
         let html = customer_html(&cfg);
         assert!(html.contains("Lamination"));
-        assert!(html.contains(r#"const ADS_CFG={"adsEnabled":false,"slots":{}};"#));
+                let marker = "const ADS_CFG=";
+        let start = html.find(marker).expect("customer config") + marker.len();
+        let end = start + html[start..].find(";let SAMPLE_ADS=").expect("end of customer config");
+        let customer_cfg: serde_json::Value = serde_json::from_str(&html[start..end]).unwrap();
+        assert_eq!(customer_cfg, serde_json::json!({"adsEnabled":false,"interstitialEnabled":false,"slots":{},"websiteUrl":customer_website_url()}));
+        assert!(html.contains(r#"id="templatesLinkForm""#));
+        assert!(html.contains(r#"id="templatesLinkReceipt""#));
         assert!(html.contains("Also available at this shop"));
     }
 
@@ -4872,6 +5432,37 @@ mod tests {
     }
 
     #[test]
+    fn video_interstitial_follows_platform_shop_and_slot() {
+        let base = shop_config(false);
+        let with = |raw: &str| ServerConfig { ads_config_json: raw.to_string(), ..shop_config(false) };
+        let empty = ServerConfig { ads_config_json: String::new(), ..base };
+        assert_eq!(customer_ads_config(&empty)["interstitialEnabled"], serde_json::json!(false));
+        assert!(customer_html(&empty).contains(r#""interstitialEnabled":false"#));
+
+        for raw in [
+            "not json",
+            r#"{"adsEnabled":false,"shopAdsEnabled":true,"slots":{"customer_waiting_video":{"enabled":true,"unit_id":"u1"}}}"#,
+            r#"{"adsEnabled":true,"shopAdsEnabled":false,"slots":{"customer_waiting_video":{"enabled":true,"unit_id":"u1"}}}"#,
+            r#"{"adsEnabled":true,"shopAdsEnabled":true,"slots":{"customer_waiting_video":{"enabled":false,"unit_id":"u1"}}}"#,
+            r#"{"adsEnabled":true,"shopAdsEnabled":true,"slots":{}}"#,
+        ] {
+            let cfg = with(raw);
+            assert_eq!(customer_ads_config(&cfg)["interstitialEnabled"], serde_json::json!(false), "{raw}");
+            assert!(customer_html(&cfg).contains(r#""interstitialEnabled":false"#));
+        }
+
+        let on = with(r#"{"adsEnabled":true,"shopAdsEnabled":true,"slots":{"customer_waiting_video":{"enabled":true,"unit_id":"u1"}}}"#);
+        assert_eq!(customer_ads_config(&on)["interstitialEnabled"], serde_json::json!(true));
+        let html = customer_html(&on);
+        assert!(html.contains(r#""interstitialEnabled":true"#));
+        assert!(html.contains(r#""unit_id":"u1""#));
+        assert!(html.contains("let SAMPLE_ADS=false;"));
+
+        let no_unit = with(r#"{"adsEnabled":true,"shopAdsEnabled":true,"slots":{"customer_waiting_video":{"enabled":true,"unit_id":""}}}"#);
+        assert_eq!(customer_ads_config(&no_unit)["interstitialEnabled"], serde_json::json!(true));
+    }
+
+    #[test]
     fn sample_ad_video_is_tiny_and_served_with_byte_ranges() {
         assert!(SAMPLE_AD_MP4.len() < 80_000, "sample ad must stay under 80 KB");
         assert_eq!(&SAMPLE_AD_MP4[4..8], b"ftyp");
@@ -5017,5 +5608,131 @@ mod tests {
         assert!(is_allowed_local_queue_url("http://192.168.1.12:8791/queue"));
         assert!(!is_allowed_local_queue_url("https://evil.com/queue"));
         assert!(!is_allowed_local_queue_url("http://127.0.0.1:8791/staff"));
+    }
+
+    #[test]
+    fn external_url_validator_allows_only_whatsapp_https() {
+        assert!(validate_external_url("https://wa.me/919876543210?text=Hello%20Shop").is_ok());
+        assert!(validate_external_url("https://api.whatsapp.com/send?phone=919876543210&text=Hi").is_ok());
+        assert!(validate_external_url("http://wa.me/919876543210").is_err());
+        assert!(validate_external_url("https://evil.example.com/wa.me/919876543210").is_err());
+        assert!(validate_external_url("javascript:alert(1)").is_err());
+        assert!(validate_external_url("https://wa.me/919876543210?text=hello world").is_err());
+    }
+
+    #[test]
+    fn customer_html_includes_price_preview_breakdown_and_hides_when_pricing_off() {
+        let mut on = shop_config(true);
+        on.pricing_enabled = true;
+        on.bw_rate = 2.0;
+        let html_on = customer_html(&on);
+        assert!(html_on.contains("estItems"), "line-item breakdown container present");
+        assert!(html_on.contains("Final amount confirmed at counter"));
+        assert!(html_on.contains("let RATES={bw:2,"));
+
+        let mut off = shop_config(true);
+        off.pricing_enabled = false;
+        let html_off = customer_html(&off);
+        assert!(html_off.contains("let RATES=null;"), "rates omitted when pricing is off");
+    }
+
+    #[test]
+    fn customer_pages_include_language_switcher_and_shop_language() {
+        assert_eq!(normalize_shop_language("hi-IN"), "hi");
+        assert_eq!(normalize_shop_language("kn_IN"), "kn");
+        assert_eq!(normalize_shop_language("unknown"), "en");
+        for html in [
+            include_str!("customer_upload.html"),
+            include_str!("queue_display.html"),
+            include_str!("staff_companion.html"),
+        ] {
+            assert!(html.contains(r#"id="langSel""#));
+            for code in ["en", "hi", "te", "ta", "kn", "ml", "mr", "bn"] {
+                assert!(html.contains(&format!(r#"value="{code}""#)));
+            }
+        }
+    }
+
+    #[test]
+    fn job_status_and_reprint_respect_file_lifecycle() {
+        let dir = std::env::temp_dir().join(format!("ph-reprint-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sample_file = dir.join("orig-sample.pdf");
+        std::fs::write(&sample_file, b"%PDF-1.4
+%test
+").unwrap();
+
+        let job = StaffJobSnapshot {
+            id: "job-1".into(),
+            token: "PB-1234".into(),
+            request_no: 1,
+            title: "notes.pdf".into(),
+            customer_name: "Asha".into(),
+            pages: 3,
+            copies: 2,
+            colour: "bw".into(),
+            sides: "single".into(),
+            paper: "A4".into(),
+            amount: 12.0,
+            status: "ready".into(),
+            paid: false,
+            payment_method: None,
+            requested_services: vec![],
+            saved_path: Some(sample_file.to_string_lossy().to_string()),
+            created_at: 1,
+            updated_at: 2,
+            acted_by_staff_id: None,
+            acted_by_staff_name: None,
+            station_name: None,
+        };
+
+        let (code, body) = job_status_lookup("shop1", "shop1", "PB-1234", std::slice::from_ref(&job));
+        assert_eq!(code, 200);
+        assert_eq!(body["status"], "ready");
+        assert_eq!(body["tokenNumber"], "PB-1234");
+        assert_eq!(body["reprintAvailable"], true);
+
+        let shared: SharedServer = Arc::new(Mutex::new(ServerState::default()));
+        {
+            let mut st = shared.lock().unwrap();
+            st.config = Some(Arc::new(shop_config(true)));
+            st.staff.jobs = vec![job];
+        }
+
+        // File exists -> reprint succeeds and writes sidecar with reprintOf
+        let new_tok = create_reprint_from_staff(
+            &shared,
+            &dir,
+            "PB-1234",
+            "",
+            &serde_json::json!({"copies": 2, "colour": "bw"}),
+            &serde_json::json!([]),
+        )
+        .expect("reprint should succeed while original file exists");
+        assert!(new_tok.starts_with("PB-"));
+
+        let sidecars: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".json"))
+            .collect();
+        assert_eq!(sidecars.len(), 1);
+        let meta: InboxMeta = serde_json::from_str(&std::fs::read_to_string(sidecars[0].path()).unwrap()).unwrap();
+        assert_eq!(meta.reprint_of.as_deref(), Some("PB-1234"));
+
+        // After auto-delete removes original file -> reprint returns expired=true
+        std::fs::remove_file(&sample_file).unwrap();
+        let err = create_reprint_from_staff(
+            &shared,
+            &dir,
+            "PB-1234",
+            "",
+            &serde_json::json!({}),
+            &serde_json::json!([]),
+        )
+        .unwrap_err();
+        assert!(err.0, "expected expired=true when original file was deleted");
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

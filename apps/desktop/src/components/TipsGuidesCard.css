@@ -1,0 +1,54 @@
+.tips-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  box-sizing: border-box;
+  margin: 10px 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.tips-card-kicker {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+.tips-card .tips-card-link {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.tips-card .tips-card-all {
+  color: var(--action);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+html.dark .tips-card .tips-card-all {
+  color: #93c5fd;
+}
+.tips-card a:hover {
+  text-decoration: underline;
+}
+.tips-card .tips-card-templates {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.tips-card a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

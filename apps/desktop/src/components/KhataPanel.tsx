@@ -4,6 +4,7 @@ import {
 	Check,
 	Copy,
 	IndianRupee,
+	MessageCircle,
 	Phone,
 	Plus,
 	Printer,
@@ -23,13 +24,18 @@ import {
 	roundMoney,
 	totalOutstanding,
 } from "../lib/khata";
-import type { KhataAccount, KhataEntry } from "../lib/types";
+import { useI18n } from "../i18n";
+import type { KhataAccount, KhataEntry, Settings } from "../lib/types";
+import { BulkKhataReminderModal, WhatsAppPromptModal } from "./WhatsAppPromptModal";
+import { formatKhataReminderMessage, normalizeIndianMobile, openWhatsApp } from "../lib/whatsapp";
 
 export interface KhataPanelProps {
 	shopName: string;
+	settings: Settings;
 	accounts: KhataAccount[];
 	entries: KhataEntry[];
 	onAddAccount: (input: { name: string; phone?: string; notes?: string }) => KhataAccount;
+	onUpdateAccountPhone: (accountId: string, phone: string) => void;
 	onAddCharge: (input: { accountId: string; amount: number; reference?: string; note?: string }) => void;
 	onRecordPayment: (input: { accountId: string; amount: number; method: "cash" | "upi"; note?: string }) => void;
 	onFlash: (message: string) => void;
@@ -54,13 +60,16 @@ function fmtDateTime(ts: number): string {
 
 export function KhataPanel({
 	shopName,
+	settings,
 	accounts,
 	entries,
 	onAddAccount,
+	onUpdateAccountPhone,
 	onAddCharge,
 	onRecordPayment,
 	onFlash,
 }: KhataPanelProps) {
+	const { t } = useI18n();
 	const [q, setQ] = useState("");
 	const [filter, setFilter] = useState<"all" | "due" | "settled">("all");
 
@@ -80,6 +89,8 @@ export function KhataPanel({
 	const [chargeNote, setChargeNote] = useState("");
 
 	const [ledgerAccId, setLedgerAccId] = useState<string | null>(null);
+	const [waRemind, setWaRemind] = useState<{ acc: KhataAccount; balance: number } | null>(null);
+	const [bulkOpen, setBulkOpen] = useState(false);
 	const ledgerAcc = useMemo(
 		() => accounts.find((a) => a.id === ledgerAccId) ?? null,
 		[accounts, ledgerAccId],
@@ -138,6 +149,31 @@ export function KhataPanel({
 				return b.balance - a.balance || b.lastAt - a.lastAt;
 			});
 	}, [accounts, entries, q, filter]);
+
+
+	const dueRows = useMemo(
+		() =>
+			accounts
+				.map((acc) => ({ acc, balance: accountBalance(entries, acc.id) }))
+				.filter((r) => r.balance > 0)
+				.sort((a, b) => b.balance - a.balance),
+		[accounts, entries],
+	);
+
+	const handleRemind = async (acc: KhataAccount, balance: number) => {
+		const msg = formatKhataReminderMessage(settings, acc, balance);
+		const norm = normalizeIndianMobile(acc.phone);
+		if (!norm) {
+			setWaRemind({ acc, balance });
+			return;
+		}
+		const res = await openWhatsApp(norm, msg);
+		if (!res.ok) {
+			onFlash(res.error);
+			return;
+		}
+		onFlash("Opened WhatsApp reminder for " + acc.name);
+	};
 
 	const openSettle = (acc: KhataAccount) => {
 		const bal = accountBalance(entries, acc.id);
@@ -248,17 +284,17 @@ export function KhataPanel({
 				<div className={"card section-card khata-kpi-card" + (kpis.outstanding > 0 ? " is-due" : " is-clear")}>
 					<div className="khata-kpi-top">
 						<span className={"shift-ico " + (kpis.outstanding > 0 ? "tone-amber" : "tone-green")}><Wallet size={16} aria-hidden="true" /></span>
-						<span className="muted small">Total due</span>
+						<span className="muted small">{t("khata.totalDue")}</span>
 					</div>
 					<div className="ph-kpi-value">{fmtRupee(kpis.outstanding)}</div>
 					<div className="small muted">
-						{kpis.withDue > 0 ? "From " + kpis.withDue + " regular" + (kpis.withDue === 1 ? "" : "s") : "All regulars have paid"}
+						{kpis.withDue > 0 ? t("khata.withDue", { due: kpis.withDue, paid: Math.max(0, kpis.totalAccounts - kpis.withDue) }) : t("khata.allPaid")}
 					</div>
 				</div>
 				<div className="card section-card khata-kpi-card">
 					<div className="khata-kpi-top">
 						<span className="shift-ico tone-blue"><Users size={16} aria-hidden="true" /></span>
-						<span className="muted small">Regulars</span>
+						<span className="muted small">{t("khata.title")}</span>
 					</div>
 					<div className="ph-kpi-value">{kpis.totalAccounts}</div>
 					<div className="small muted">
@@ -268,7 +304,7 @@ export function KhataPanel({
 				<div className="card section-card khata-kpi-card">
 					<div className="khata-kpi-top">
 						<span className="shift-ico tone-green"><IndianRupee size={16} aria-hidden="true" /></span>
-						<span className="muted small">Received this month</span>
+						<span className="muted small">{t("khata.receivedMonth")}</span>
 					</div>
 					<div className="ph-kpi-value">{fmtRupee(kpis.monthCollected)}</div>
 					<div className="small muted">
@@ -282,7 +318,7 @@ export function KhataPanel({
 					<Search size={15} className="muted" aria-hidden="true" />
 					<input
 						aria-label="Search regulars"
-						placeholder="Search regulars…"
+						placeholder={t("common.search")}
 						value={q}
 						onChange={(e) => setQ(e.target.value)}
 					/>
@@ -292,7 +328,7 @@ export function KhataPanel({
 					value={filter}
 					onChange={(e) => setFilter(e.target.value as "all" | "due" | "settled")}
 				>
-					<option value="all">All regulars</option>
+					<option value="all">{t("common.all")}</option>
 					<option value="due">With balance due</option>
 					<option value="settled">Settled (₹0)</option>
 				</select>
@@ -302,20 +338,25 @@ export function KhataPanel({
 					onClick={() => setAddOpen(true)}
 				>
 					<UserPlus size={15} aria-hidden="true" />
-					<span>Add regular</span>
+					<span>{t("khata.addRegular")}</span>
 				</button>
+				{dueRows.length > 0 && (
+					<button
+						type="button"
+						className="btn small wa-btn-outline"
+						onClick={() => setBulkOpen(true)}
+					>
+						<MessageCircle size={14} aria-hidden="true" />
+						<span>Remind all with dues ({dueRows.length})</span>
+					</button>
+				)}
 			</div>
 
 			<div className="card section-card khata-table-card">
 				{accounts.length === 0 ? (
 					<EmptyState
-						title="No regulars yet"
-						hint="Add repeat customers like advocates, tuition centres or nearby offices to charge jobs to their Khata in 1 click and settle weekly or monthly."
-					/>
-				) : rows.length === 0 ? (
-					<EmptyState
-						title="No matching regulars"
-						hint="Try a different search or filter."
+						title={t("khata.emptyRegulars")}
+						hint={t("khata.emptyHint")}
 					/>
 				) : (
 					<div className="table-wrap ph-table-wrap">
@@ -351,21 +392,32 @@ export function KhataPanel({
 											{balance > 0 ? (
 												<span className="pill amber khata-bal-pill">{fmtRupee(balance)} due</span>
 											) : (
-												<span className="pill green khata-bal-pill">Settled</span>
+												<span className="pill green khata-bal-pill">{t("khata.settled")}</span>
 											)}
 										</td>
 																				<td className="khata-actions-col">
 											<div className="khata-actions">
 												{balance > 0 ? (
-													<button
-														type="button"
-														className="btn small khata-settle-btn"
-														aria-label={"Settle payment from " + acc.name}
-														onClick={() => openSettle(acc)}
-													>
-														<IndianRupee size={13} aria-hidden="true" />
-														<span>Settle</span>
-													</button>
+													<>
+														<button
+															type="button"
+															className="btn small khata-settle-btn"
+															aria-label={"Settle payment from " + acc.name}
+															onClick={() => openSettle(acc)}
+														>
+															<IndianRupee size={13} aria-hidden="true" />
+															<span>Settle</span>
+														</button>
+														<button
+															type="button"
+															className="btn small wa-btn-outline"
+															aria-label={"Send WhatsApp reminder to " + acc.name}
+															onClick={() => void handleRemind(acc, balance)}
+														>
+															<MessageCircle size={13} aria-hidden="true" />
+															<span>Remind</span>
+														</button>
+													</>
 												) : (
 													<span className="khata-paid-chip" title="Nothing due">
 														<Check size={13} aria-hidden="true" /> Paid
@@ -455,7 +507,7 @@ export function KhataPanel({
 						<div className="field">
 							<span>Payment method</span>
 							<div className="seg" role="group" aria-label="Settlement payment method">
-								<button type="button" className={settleMethod === "cash" ? "on" : ""} onClick={() => setSettleMethod("cash")}>Cash</button>
+								<button type="button" className={settleMethod === "cash" ? "on" : ""} onClick={() => setSettleMethod("cash")}>{t("common.cash")}</button>
 								<button type="button" className={settleMethod === "upi" ? "on" : ""} onClick={() => setSettleMethod("upi")}>UPI</button>
 							</div>
 						</div>
@@ -518,7 +570,7 @@ export function KhataPanel({
 						</label>
 						<div className="row" style={{ justifyContent: "flex-end", marginTop: 8 }}>
 							<button type="button" className="btn secondary" onClick={() => setChargeAcc(null)}>Cancel</button>
-							<button type="button" className="btn" disabled={!(Number(chargeAmt) > 0)} onClick={handleManualCharge}>Add charge</button>
+							<button type="button" className="btn" disabled={!(Number(chargeAmt) > 0)} onClick={handleManualCharge}>{t("khata.addCharge")}</button>
 						</div>
 					</div>
 				)}
@@ -614,6 +666,29 @@ export function KhataPanel({
 					</div>
 				)}
 			</Modal>
+			<WhatsAppPromptModal
+				open={Boolean(waRemind)}
+				title="Send Khata reminder on WhatsApp"
+				recipientName={waRemind?.acc.name}
+				initialPhone={waRemind?.acc.phone}
+				message={waRemind ? formatKhataReminderMessage(settings, waRemind.acc, waRemind.balance) : ""}
+				onSavePhone={(ph) => {
+					if (waRemind) onUpdateAccountPhone(waRemind.acc.id, ph);
+				}}
+				onSent={() => {
+					if (waRemind) onFlash("Opened WhatsApp reminder for " + waRemind.acc.name);
+				}}
+				onClose={() => setWaRemind(null)}
+			/>
+
+			<BulkKhataReminderModal
+				open={bulkOpen}
+				settings={settings}
+				dueRows={dueRows}
+				onSavePhone={onUpdateAccountPhone}
+				onFlash={onFlash}
+				onClose={() => setBulkOpen(false)}
+			/>
 		</div>
 	);
 }

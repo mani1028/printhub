@@ -278,20 +278,20 @@ export const LATEST_RELEASE = {
   macos: {
     url: "/downloads/PrintHub-0.1.0-macos.dmg",
     filename: "PrintHub-0.1.0-macos.dmg",
-    sizeBytes: 6069330,
-    sha256: "a1fcadecab024e50c2f806bff9854ba57617eeaf48897369af9ea0b0dc9609c7",
+    sizeBytes: 6975889,
+    sha256: "a993dd17b0867de7fb20b384a674dc22c88971f5568bb483d3dc9000fbe676f0",
   },
   windows: {
     url: "/downloads/PrintHub-0.1.0-windows-x64.exe",
     filename: "PrintHub-0.1.0-windows-x64.exe",
-    sizeBytes: 4633224,
-    sha256: "919263f77b259188430984e6c863bccc9fe0a295376c16a7ed61ad377c7ebf84",
+    sizeBytes: 5542823,
+    sha256: "5a2c6b6df977c5f1068d08965d0633414010e6faa9367510e1e9eac08510982c",
   },
   windowsX86: {
     url: "/downloads/PrintHub-0.1.0-windows-x86.exe",
     filename: "PrintHub-0.1.0-windows-x86.exe",
-    sizeBytes: 4217505,
-    sha256: "cf573e75670599ed86e62ffd1f4d0cc44d757cafc490052f27d21188abfb9d0b",
+    sizeBytes: 5125874,
+    sha256: "7fe65e45e8303a3af53de78308beddc526be17f67ed99ae3ba44ee2f50680f1c",
   },
 } as const;
 
@@ -325,4 +325,6 @@ export const TITLES: Record<string, string> = {
   "/dashboard": "Account — PrintHub",
   "/privacy": "Privacy — PrintHub",
   "/terms": "Terms — PrintHub",
+  "/help": "Help Center — PrintHub",
+  "/whats-new": "What's new — PrintHub",
 };

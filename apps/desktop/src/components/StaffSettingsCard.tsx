@@ -1,3 +1,4 @@
+import { useI18n } from "../i18n";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import {
@@ -50,6 +51,7 @@ export function StaffSettingsCard({
 	fail: (e: unknown) => void;
 	staffBaseUrl: string;
 }) {
+	const { t } = useI18n();
 	const staff = settings.staff ?? [];
 	const [editing, setEditing] = useState<StaffMember | null>(null);
 	const [adding, setAdding] = useState(false);
@@ -195,15 +197,14 @@ export function StaffSettingsCard({
 				<div>
 					<h2 className="card-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
 						<Users size={18} aria-hidden="true" />
-						Staff &amp; worker PINs
+						{t("settings.staffTitle")}
 					</h2>
 					<p className="muted small" style={{ marginTop: 4 }}>
-						Give each worker a 4-digit PIN and personal phone link so every print and cash/UPI collection shows who handled it in Reports.
-					</p>
+						{t("settings.staffDesc")}</p>
 				</div>
 				<button type="button" className="btn primary" onClick={openAdd}>
 					<Plus size={15} aria-hidden="true" />
-					Add worker
+					{t("settings.addWorker")}
 				</button>
 			</div>
 
@@ -224,10 +225,9 @@ export function StaffSettingsCard({
 
 			{staff.length === 0 ? (
 				<div className="staff-empty">
-					<p style={{ margin: 0, fontWeight: 600 }}>Running solo? No workers needed.</p>
+					<p style={{ margin: 0, fontWeight: 600 }}>{t("settings.soloTitle")}</p>
 					<p className="muted small" style={{ margin: "6px 0 0" }}>
-						When you hire counter staff, add them here to track cash &amp; UPI per worker and issue individual revocable phone links.
-					</p>
+						{t("settings.soloDesc")}</p>
 				</div>
 			) : (
 				<div className="staff-list">

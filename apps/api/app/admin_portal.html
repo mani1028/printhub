@@ -172,6 +172,13 @@ textarea{width:100%;min-height:70px;padding:10px 12px;border:1px solid var(--lin
         <tbody id="shopRows"></tbody>
       </table></div>
       <div id="shopEmpty" class="empty" hidden>No shops match.</div>
+      <div id="topRefWrap" hidden style="margin-top:24px;padding-top:18px;border-top:1px solid var(--border)">
+        <h3 style="margin:0 0 10px;font-size:15px">Top Referrers</h3>
+        <div class="tw"><table>
+          <thead><tr><th>Shop</th><th>Referral code</th><th>Referred shops</th><th>Badge</th></tr></thead>
+          <tbody id="topRefRows"></tbody>
+        </table></div>
+      </div>
     </section>
 
     <section id="panel-ads" class="card" role="tabpanel" aria-labelledby="tab-ads" hidden>
@@ -195,6 +202,15 @@ textarea{width:100%;min-height:70px;padding:10px 12px;border:1px solid var(--lin
         <div>
           <label class="f" for="provider">Ad provider</label>
           <select id="provider"><option value="adsense">AdSense</option><option value="b2b">Direct sponsors (B2B)</option><option value="custom">Custom</option></select>
+        </div>
+        <div class="full" id="gamSlots">
+          <label class="f">Desktop and TV queue ads (Google Ad Manager)</label>
+          <p class="hint">These slots never use AdSense. Leave the ad unit path empty to keep a slot off. Sidebar and About show the Tips &amp; guides card while off or empty.</p>
+        </div>
+        <div class="full" id="websiteAdSlots" hidden>
+          <label class="f">Website ads (Google AdSense)</label>
+          <p class="hint">These slots are off by default. Configure their environment variables on the server to turn them on.</p>
+          <div id="websiteAdSlotRows"></div>
         </div>
         <div class="full"><button class="btn primary" id="adsSave" type="button">Save ads settings</button></div>
         <div class="full"><p class="hint" id="unitHint"></p></div>
@@ -440,7 +456,7 @@ textarea{width:100%;min-height:70px;padding:10px 12px;border:1px solid var(--lin
     $("k-ads-s").textContent = adsLine(a);
     $("k-sugg").textContent = d.suggestions_new;
     var c = $("tab-sugg-cnt"); c.hidden = !d.suggestions_new; c.textContent = d.suggestions_new;
-    renderShops(); renderAds(); renderSuggestions(); renderConfig(); renderAccount();
+    renderShops(); renderTopReferrers(d.top_referrers || []); renderAds(); renderSuggestions(); renderConfig(); renderAccount();
   }
 
   function adsLine(a) {
@@ -451,6 +467,15 @@ textarea{width:100%;min-height:70px;padding:10px 12px;border:1px solid var(--lin
     return "Not serving";
   }
 
+  function renderTopReferrers(list) {
+    var wrap = $("topRefWrap"), tb = $("topRefRows");
+    if (!wrap || !tb) return;
+    if (!list || !list.length) { wrap.hidden = true; tb.innerHTML = ""; return; }
+    wrap.hidden = false;
+    tb.innerHTML = list.map(function (r) {
+      return "<tr><td><strong>" + esc(r.shop_name) + "</strong></td><td><code>" + esc(r.referral_code) + "</code></td><td>" + Number(r.referral_count || 0) + "</td><td>" + (r.founding_partner ? '<span class="badge on">Founding Partner</span>' : '<span class="muted">–</span>') + "</td></tr>";
+    }).join("");
+  }
   function renderShops() {
     var q = $("shopSearch").value.trim().toLowerCase();
     var body = $("shopRows"); body.textContent = "";
@@ -501,6 +526,61 @@ textarea{width:100%;min-height:70px;padding:10px 12px;border:1px solid var(--lin
     sel.value = a.provider;
     $("minHint").textContent = a.active_shops + " shop" + (a.active_shops === 1 ? " is" : "s are") + " active right now (heartbeat in the last 30 days).";
     $("unitHint").textContent = a.has_ad_units ? "" : "No ad unit ID is configured on the server yet, so nothing can be shown even when ads are On.";
+    renderGam(a);
+    renderWebsiteAdSlots(a);
+  }
+
+  var WEBSITE_AD_LABELS = {"website_pages":"Website pages","website_download":"Website Download page","website_midpage":"Website Home and Features","website_help":"Website Help Center and What's new","website_shop_page":"Website public shop page","website_templates":"Website document templates"};
+  function renderWebsiteAdSlots(a) {
+    var wrap = $("websiteAdSlots"), rows = $("websiteAdSlotRows");
+    if (!wrap || !rows) return;
+    rows.textContent = "";
+    wrap.hidden = !a.website_slots;
+    if (!a.website_slots) return;
+    Object.keys(WEBSITE_AD_LABELS).forEach(function (key) {
+      var slot = a.website_slots[key];
+      if (!slot) return;
+      var row = el("div", "");
+      row.style.cssText = "display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;padding:8px 0;border-bottom:1px solid rgba(100,116,139,.2)";
+      row.appendChild(el("strong", "", WEBSITE_AD_LABELS[key]));
+      var detail = el("span", "muted", (slot.enabled ? "On" : "Off") + " · " + (slot.unit_id || "No ad unit") + " · PRINTHUB_AD_SLOT_" + key.toUpperCase() + "_ENABLED");
+      detail.style.overflowWrap = "anywhere";
+      row.appendChild(detail);
+      rows.appendChild(row);
+    });
+  }
+  var GAM_LABELS = { desktop_sidebar_card: "Desktop sidebar card", desktop_about_card: "Desktop Account & About card", desktop_update_download: "Desktop update popup", queue_display_idle: "TV queue display idle strip" };
+  function renderGam(a) {
+    var box = $("gamSlots");
+    if (!box || !a.gam_slots) return;
+    if (box.contains(document.activeElement)) return;
+    [].slice.call(box.querySelectorAll(".gam-row")).forEach(function (n) { n.remove(); });
+    var sizes = a.gam_sizes || ["300x250", "320x50", "468x60", "728x90"];
+    Object.keys(GAM_LABELS).forEach(function (key) {
+      var row = a.gam_slots[key] || { gam_path: "", gam_size: "300x250" };
+      var wrap = el("div", "gam-row");
+      wrap.style.cssText = "display:grid;grid-template-columns:minmax(0,1.2fr) 200px minmax(0,2fr) 110px;gap:8px;align-items:center;margin-top:8px";
+      wrap.appendChild(el("label", "", GAM_LABELS[key]));
+      var net = el("select"); net.setAttribute("aria-label", GAM_LABELS[key] + " network");
+      var no = el("option", "", "Google Ad Manager"); no.value = "gam"; net.appendChild(no);
+      wrap.appendChild(net);
+      var inp = el("input"); inp.id = "gam-path-" + key; inp.placeholder = "/1234567/printhub_sidebar"; inp.value = row.gam_path || "";
+      inp.setAttribute("aria-label", GAM_LABELS[key] + " ad unit path");
+      wrap.appendChild(inp);
+      var sz = el("select"); sz.id = "gam-size-" + key; sz.setAttribute("aria-label", GAM_LABELS[key] + " size");
+      sizes.forEach(function (v) { var o = el("option", "", v); o.value = v; sz.appendChild(o); });
+      sz.value = row.gam_size || "300x250";
+      wrap.appendChild(sz);
+      box.appendChild(wrap);
+    });
+  }
+  function gamPayload() {
+    var out = {};
+    Object.keys(GAM_LABELS).forEach(function (key) {
+      var inp = $("gam-path-" + key), sz = $("gam-size-" + key);
+      if (inp && sz) out[key] = { network: "gam", gam_path: inp.value.trim(), gam_size: sz.value };
+    });
+    return out;
   }
 
   function renderSuggestions() {
@@ -547,7 +627,8 @@ textarea{width:100%;min-height:70px;padding:10px 12px;border:1px solid var(--lin
     api("PATCH", "/api/v1/admin/ads", {
       enabled: mode === "auto" ? null : mode === "on",
       min_shops: min,
-      provider: $("provider").value
+      provider: $("provider").value,
+      slots: gamPayload()
     }).then(function () { toast("Ads settings saved"); return load(); })
       .catch(function (e) { toast(e.message); })
       .then(function () { btn.disabled = false; });

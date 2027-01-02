@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useI18n } from "../i18n";
 import { Download, HardDriveDownload, Upload } from "lucide-react";
 import { Modal } from "./Modal";
 import {
@@ -43,6 +44,7 @@ export function DataBackupCard({
 	flash,
 	fail,
 }: DataBackupCardProps) {
+	const { t } = useI18n();
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [preview, setPreview] = useState<ShopBackupPreview | null>(null);
 	const [fileName, setFileName] = useState("");
@@ -105,7 +107,7 @@ export function DataBackupCard({
 					</span>
 					<div>
 						<h2 className="st-card-title" id="dbk-title">
-							Data &amp; backup
+							{t("settings.dataBackup")}
 						</h2>
 						<p className="st-card-desc">
 							Save a copy of your shop settings, services, Khata balances, and
@@ -117,7 +119,7 @@ export function DataBackupCard({
 			</header>
 			<div className="st-card-body">
 				<p className="dbk-summary" data-testid="backup-summary">
-					Will back up now: {backupSummaryParts(now).join(" · ")}
+					{t("settings.willBackupNow")} {backupSummaryParts(now).join(" · ")}
 					{now.khataEntriesCount > 0
 						? " · " +
 							now.khataEntriesCount +
@@ -127,14 +129,14 @@ export function DataBackupCard({
 				</p>
 				<div className="dbk-actions">
 					<button type="button" className="btn" onClick={onDownload}>
-						<Download size={16} aria-hidden /> Download backup
+						<Download size={16} aria-hidden /> {t("settings.downloadBackup")}
 					</button>
 					<button
 						type="button"
 						className="btn secondary"
 						onClick={() => inputRef.current?.click()}
 					>
-						<Upload size={16} aria-hidden /> Restore from file
+						<Upload size={16} aria-hidden /> {t("settings.restoreFromFile")}
 					</button>
 					<input
 						ref={inputRef}
@@ -155,8 +157,7 @@ export function DataBackupCard({
 					</p>
 				)}
 				<p className="dbk-note">
-					Login details, staff PINs and connection keys are never saved in the
-					backup file.
+					{t("settings.backupPrivacy")}
 				</p>
 			</div>
 

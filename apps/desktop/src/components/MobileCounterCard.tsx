@@ -1,3 +1,4 @@
+import { useI18n } from "../i18n";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { inTauri, rotateStaffKey, serverStatus } from "../lib/tauri";
@@ -19,9 +20,11 @@ export function MobileCounterCard({
 	offlineDemo?: boolean;
 	onDemoSignIn?: () => void;
 }) {
+	const { t } = useI18n();
 	const [staffUrl, setStaffUrl] = useState("");
 	const [qrDataUrl, setQrDataUrl] = useState("");
 	const [resetting, setResetting] = useState(false);
+	
 	const [copied, setCopied] = useState(false);
 
 	useEffect(() => {
@@ -118,10 +121,9 @@ export function MobileCounterCard({
 			<section className="card mobile-counter-card">
 				<div className="mobile-counter-head">
 					<div className="mobile-counter-heading">
-						<h2 className="card-title">Control from your phone</h2>
+						<h2 className="card-title">{t("devices.phoneControl")}</h2>
 						<p className="small muted mobile-counter-steps">
-							Open your print queue on a phone or tablet to mark jobs Paid or Done
-							while away from this PC.
+							{t("devices.phoneControlDesc")}
 						</p>
 					</div>
 				</div>
@@ -145,10 +147,9 @@ export function MobileCounterCard({
 		<section className="card mobile-counter-card">
 			<div className="mobile-counter-head">
 				<div className="mobile-counter-heading">
-					<h2 className="card-title">Control from your phone</h2>
+					<h2 className="card-title">{t("devices.phoneControl")}</h2>
 					<p className="small muted mobile-counter-steps">
-						Open your print queue on a phone or tablet to mark jobs Paid or Done
-						while away from this PC.
+						{t("devices.phoneControlDesc")}
 					</p>
 				</div>
 			</div>

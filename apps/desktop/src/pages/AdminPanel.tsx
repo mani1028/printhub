@@ -25,6 +25,9 @@ type AdsStatus = {
 	waiting_for: number;
 	has_ad_units: boolean;
 	provider: string;
+	gam_slots?: Record<string, { network: string; gam_path: string; gam_size: string; enabled: boolean }>;
+	gam_sizes?: string[];
+	website_slots?: Record<string, { enabled: boolean; unit_id: string }>;
 };
 type AdminShop = {
 	id: string;
@@ -67,6 +70,14 @@ type Overview = {
 	ads_status: AdsStatus;
 	shops: AdminShop[];
 	suggestions: AdminSuggestion[];
+	top_referrers?: {
+		user_id: string;
+		shop_name: string;
+		display_name: string;
+		referral_code: string;
+		referral_count: number;
+		founding_partner: boolean;
+	}[];
 };
 
 const FALLBACK_URL = "http://127.0.0.1:8000";
@@ -174,6 +185,7 @@ export function AdminPanel({
 	const [adsMode, setAdsMode] = useState<AdsMode>("auto");
 	const [minShops, setMinShops] = useState("5");
 	const [provider, setProvider] = useState("adsense");
+	const [gam, setGam] = useState<Record<string, { gam_path: string; gam_size: string }>>({});
 
 	const onSignedOutRef = useRef(onSignedOut);
 	onSignedOutRef.current = onSignedOut;
@@ -203,6 +215,11 @@ export function AdminPanel({
 			setAdsMode(d.ads_status.mode);
 			setMinShops(String(d.ads_status.min_shops));
 			setProvider(d.ads_status.provider);
+			if (d.ads_status.gam_slots) {
+				const next: Record<string, { gam_path: string; gam_size: string }> = {};
+				for (const [k, v] of Object.entries(d.ads_status.gam_slots)) next[k] = { gam_path: v.gam_path || "", gam_size: v.gam_size || "300x250" };
+				setGam(next);
+			}
 			setError("");
 		} catch (e) {
 			if (e instanceof AdminHttpError && e.status === 401)
@@ -231,7 +248,12 @@ export function AdminPanel({
 			await adminFetch(serverUrl, "/api/v1/admin/ads", {
 				method: "PATCH",
 				token,
-				body: { enabled: adsMode === "auto" ? null : adsMode === "on", min_shops: min, provider },
+				body: {
+					enabled: adsMode === "auto" ? null : adsMode === "on",
+					min_shops: min,
+					provider,
+					slots: Object.fromEntries(Object.entries(gam).map(([k, v]) => [k, { network: "gam", gam_path: v.gam_path.trim(), gam_size: v.gam_size }])),
+				},
 			});
 			flash("Ads settings saved");
 			await load();
@@ -501,6 +523,33 @@ export function AdminPanel({
 						</table>
 					</div>
 					{shops.length === 0 && <p className="adm-empty">No shops match.</p>}
+					{data?.top_referrers && data.top_referrers.length > 0 && (
+						<div style={{ marginTop: 22, paddingTop: 16, borderTop: "1px solid var(--border, #e2e8f0)" }}>
+							<h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Top Referrers</h3>
+							<div className="adm-tw">
+								<table>
+									<thead>
+										<tr>
+											<th>Shop</th>
+											<th>Referral code</th>
+											<th>Referred shops</th>
+											<th>Badge</th>
+										</tr>
+									</thead>
+									<tbody>
+										{data.top_referrers.map((r) => (
+											<tr key={r.user_id}>
+												<td><strong>{r.shop_name}</strong></td>
+												<td><code>{r.referral_code}</code></td>
+												<td>{r.referral_count}</td>
+												<td>{r.founding_partner ? <span className="adm-badge on">Founding Partner</span> : <span className="adm-muted">–</span>}</td>
+											</tr>
+										))}
+									</tbody>
+								</table>
+							</div>
+						</div>
+					)}
 				</section>
 			)}
 
@@ -544,6 +593,46 @@ export function AdminPanel({
 							<button type="button" className="btn" disabled={busy} onClick={() => void saveAds()}>
 								Save ads settings
 							</button>
+							<div className="adm-full adm-gam">
+								<span className="adm-label">Desktop and TV queue ads (Google Ad Manager)</span>
+								<p className="adm-hint">These slots never use AdSense. Leave the ad unit path empty to keep a slot off. Sidebar and About show the Tips &amp; guides card while off or empty.</p>
+								{([
+									["desktop_sidebar_card", "Desktop sidebar card"],
+									["desktop_about_card", "Desktop Account & About card"],
+									["desktop_update_download", "Desktop update popup"],
+									["queue_display_idle", "TV queue display idle strip"],
+								] as const).map(([key, label]) => {
+									const row = gam[key] || { gam_path: "", gam_size: key === "queue_display_idle" ? "728x90" : "300x250" };
+									return (
+										<div className="adm-gam-row" key={key} style={{ display: "grid", gridTemplateColumns: "minmax(0,1.2fr) 200px minmax(0,2fr) 110px", gap: 8, alignItems: "center", marginTop: 8 }}>
+											<label htmlFor={"gam-path-" + key}>{label}</label>
+											<select aria-label={label + " network"} value="gam" onChange={() => undefined}>
+												<option value="gam">Google Ad Manager</option>
+											</select>
+											<input
+												id={"gam-path-" + key}
+												placeholder="/1234567/printhub_sidebar"
+												value={row.gam_path}
+												onChange={(e) => setGam({ ...gam, [key]: { ...row, gam_path: e.target.value } })}
+											/>
+											<select aria-label={label + " size"} value={row.gam_size} onChange={(e) => setGam({ ...gam, [key]: { ...row, gam_size: e.target.value } })}>
+												{(a.gam_sizes || ["300x250", "320x50", "468x60", "728x90"]).map((sz) => <option key={sz} value={sz}>{sz}</option>)}
+											</select>
+										</div>
+									);
+								})}
+							</div>
+							<div className="adm-full" style={{ marginTop: 16 }}>
+							<span className="adm-label">Website ads (Google AdSense)</span>
+							<p className="adm-hint">These slots are off by default. Configure their environment variables on the server to turn them on.</p>
+							{([["website_pages","Website pages"],["website_download","Website Download page"],["website_midpage","Website Home and Features"],["website_help","Website Help Center and What's new"],["website_shop_page","Website public shop page"],["website_templates","Website document templates"]] as [string, string][]).map(([key, label]) => {
+							const slot = a.website_slots?.[key];
+							return (<div key={key} style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "6px 16px", padding: "8px 0", borderBottom: "1px solid rgba(100,116,139,.2)" }}>
+							<strong>{label}</strong>
+							<span className="adm-hint" style={{ margin: 0, overflowWrap: "anywhere" }}>{slot?.enabled ? "On" : "Off"} · {slot?.unit_id || "No ad unit"} · {"PRINTHUB_AD_SLOT_" + key.toUpperCase() + "_ENABLED"}</span>
+							</div>);
+							})}
+							</div>
 							{!a.has_ad_units && (
 								<p className="adm-hint">No ad unit ID is configured on the server yet, so nothing can be shown even when ads are On.</p>
 							)}

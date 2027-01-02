@@ -22,6 +22,7 @@ import {
 	Droplets,
 	Eye,
 	Files as FilesIcon,
+	FileText as FileTextIcon,
 	FolderOpen,
 	Inbox,
 	MessageSquarePlus,
@@ -37,9 +38,17 @@ import {
 	UploadCloud,
 	User as UserIcon,
 	Users as UsersIcon,
+	MessageCircle,
 } from "lucide-react";
 import { AdSlot } from "./components/AdSlot";
 import { BrandMark } from "./components/BrandMark";
+import { getCurrentLang, LanguagePicker, translate, useI18n } from "./i18n";
+import { typingTotalsForJob, parseTypingRate, TYPING_SERVICE_ID } from "./lib/typing";
+import { pendingPickups } from "./lib/pickups";
+const TypingSettingsCard = lazy(() => import("./components/TypingSettingsCard"));
+const PickupReminderSettingsCard = lazy(() => import("./components/PickupReminderSettingsCard"));
+const PickupEndOfDayReminder = lazy(() => import("./components/PickupEndOfDayReminder"));
+const PendingPickupsPanel = lazy(() => import("./components/PendingPickupsPanel"));
 import type { HubConnectionState } from "./components/ShopHubCard";
 import type { ActiveWorker } from "./components/WorkerSwitcherModal";
 const MobileCounterCard = lazy(() =>
@@ -84,7 +93,18 @@ const StandeeGeneratorModal = lazy(
 	() => import("./components/StandeeGeneratorModal"),
 );
 const KhataPanel = lazy(() => import("./components/KhataPanel"));
+const WalkInBillModal = lazy(() => import("./components/WalkInBillModal"));
+const WhatsAppPromptModal = lazy(() => import("./components/WhatsAppPromptModal"));
+const WhatsAppTemplatesCard = lazy(() => import("./components/WhatsAppTemplatesCard"));
+import { printThermalReceipt, type WalkInBillResult } from "./components/WalkInBillModal";
+import { formatBillWhatsAppMessage, formatReadyAlertMessage, normalizeIndianMobile, openWhatsApp } from "./lib/whatsapp";
+import { DEFAULT_GST_SETTINGS, type GstInvoiceRecord } from "./lib/gst";
 const ShiftClosingPanel = lazy(() => import("./components/ShiftClosingPanel"));
+const PublicShopPageSettings = lazy(() => import("./components/PublicShopPageSettings"));
+const ReferralCard = lazy(() => import("./components/ReferralCard"));
+const OwnerReportsPanel = lazy(() => import("./components/OwnerReportsPanel"));
+const GstSettingsCard = lazy(() => import("./components/GstSettingsCard"));
+const GstInvoiceModal = lazy(() => import("./components/GstInvoiceModal"));
 const QueueDisplayModal = lazy(() => import("./components/QueueDisplayModal"));
 import { KhataPickerButton } from "./components/KhataPickerButton";
 import {
@@ -138,6 +158,7 @@ import {
 	DEFAULT_APP_CONFIG,
 	type DeviceInfo,
 	fetchAppConfig,
+	fetchMyShopAdsEnabled,
 	deleteAccount,
 	devicePublicId,
 	forgotPassword,
@@ -225,7 +246,8 @@ import {
 	inkSaverChangesPrint,
 	type InkMode,
 } from "./lib/inkModes";
-import { DOWNLOAD_URL } from "./lib/website";
+import { DOWNLOAD_URL, WEBSITE_URL } from "./lib/website";
+import { openWebsiteUrl, whatsNewUrl } from "./lib/websiteLinks";
 import {
 	RELEASE_CHECK_DELAY_MS,
 	RELEASE_CHECK_INTERVAL_MS,
@@ -414,9 +436,9 @@ function printerView(
 	const rule = ruleFor(rules, name);
 	const busy = runtime.busy[name];
 	if (!rule.enabled)
-		return { kind: "off", label: busy ? "Paused (Off) · finishing " + busy.token : "Paused (Off)", queued };
-	if (busy) return { kind: "printing", label: "Printing " + busy.token, queued };
-	return { kind: "idle", label: "Idle", queued };
+		return { kind: "off", label: busy ? translate("common.off") + " · " + busy.token : translate("common.off"), queued };
+	if (busy) return { kind: "printing", label: translate("status.printing") + " " + busy.token, queued };
+	return { kind: "idle", label: translate("requests.idle"), queued };
 }
 
 function isWaitingPrintJob(job: Job) {
@@ -531,6 +553,7 @@ function printOptionsFromUpload(
 }
 
 function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
+	const { t, lang } = useI18n();
 	const [appConfig, setAppConfig] = useState<AppRemoteConfig>(DEFAULT_APP_CONFIG);
 	const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
 	const [releaseUpdate, setReleaseUpdate] = useState<ReleaseManifest | null>(null);
@@ -847,6 +870,18 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 				const name = item.customerName?.trim();
 				const billPages = pagesToPrint(pages, options.pageRange);
 				const requested = requestedServicesFromUpload(item);
+				const rawEst = (item.options as Record<string, unknown> | undefined)?.customerEstimate as
+					| { total?: unknown; pages?: unknown; summary?: unknown; hasCounterPriced?: unknown }
+					| undefined;
+				const customerEstimate =
+					rawEst && typeof rawEst === "object" && Number.isFinite(Number(rawEst.total)) && typeof rawEst.summary === "string"
+						? {
+								total: Number(rawEst.total),
+								pages: Number(rawEst.pages) || billPages,
+								summary: rawEst.summary.slice(0, 160),
+								...(rawEst.hasCounterPriced ? { hasCounterPriced: true } : {}),
+							}
+						: undefined;
 				return {
 					docs,
 					jobs: [
@@ -856,6 +891,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 							token: item.token,
 							uploadId: item.uploadId,
 							originalPath: item.savedPath,
+							reprintOf: item.reprintOf,
 							title: item.filename,
 							kind: "print",
 							docId,
@@ -871,6 +907,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 							createdAt: Date.now(),
 							...(name ? { customerName: name } : {}),
 							...(requested.length > 0 ? { requestedServices: requested } : {}),
+							...(customerEstimate ? { customerEstimate } : {}),
 						},
 						...state.jobs,
 					],
@@ -1075,7 +1112,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 				} else if (act.action === "mark_ready") {
 					await setJobs((prev) =>
 						prev.map((j) =>
-							j.id === target.id ? { ...j, status: "ready", ...byStamp } : j,
+							j.id === target.id ? { ...j, status: "ready" as const, history: [...(j.history ?? []), { status: "ready" as const, at: Date.now() }], ...byStamp } : j,
 						),
 					);
 					flash(`${target.token} marked Ready${byLabel} from Mobile Counter.`);
@@ -1194,7 +1231,47 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 
 	// Push Shop mode / pricing / services / pinned services / rates to the running customer page
 	// in place (no QR restart). Customer phones pick it up on their next status poll.
-	const liveConfigJson = JSON.stringify(customerLiveConfig(settings));
+	// Per-shop ads feature. Unknown or signed-out means the local customer page shows no real ads.
+	const [shopAdsState, setShopAdsState] = useState<{ email: string; enabled: boolean } | null>(null);
+	useEffect(() => {
+		if (!authed || isOfflineDemo) {
+			setShopAdsState(null);
+			return;
+		}
+		let cancelled = false;
+		const load = () => {
+			void fetchMyShopAdsEnabled()
+				.then((enabled) => {
+					if (!cancelled) setShopAdsState((prev) =>
+						prev && prev.email === email && prev.enabled === enabled ? prev : { email, enabled });
+				})
+				.catch(() => {
+					if (!cancelled) setShopAdsState((prev) =>
+						prev && prev.email === email && !prev.enabled ? prev : { email, enabled: false });
+				});
+		};
+		load();
+		const id = window.setInterval(load, 60000);
+		return () => {
+			cancelled = true;
+			window.clearInterval(id);
+		};
+	}, [authed, email, isOfflineDemo]);
+	const shopAdsEnabled = Boolean(
+		authed && !isOfflineDemo && shopAdsState?.email === email && shopAdsState.enabled,
+	);
+	const liveConfigJson = JSON.stringify({
+		...customerLiveConfig(settings),
+		// Ads config for the local customer page and the TV queue display idle sponsor strip.
+		adsConfigJson: JSON.stringify({
+			adsEnabled: Boolean(appConfig.ads_enabled) && shopAdsEnabled,
+			shopAdsEnabled,
+			transparencyNote: appConfig.transparency_note,
+			slots: appConfig.slots,
+		}),
+	});
+	const liveConfigRef = useRef(liveConfigJson);
+	liveConfigRef.current = liveConfigJson;
 	useEffect(() => {
 		if (!authed || !inTauri || isStation) return;
 		const t = setTimeout(() => {
@@ -1209,6 +1286,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 		if (!st?.running) {
 			const started = await startServer({
 				...customerServerArgs(settings),
+				adsConfigJson: (JSON.parse(liveConfigRef.current) as QrLiveConfig).adsConfigJson,
 				lanOnly: true,
 			});
 			if (started.staffKey && started.staffKey !== settings.staffKey) {
@@ -1774,7 +1852,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 	) {
 		const expected =
 			status === "collected"
-				? ["ready"]
+				? ["ready", "printed"]
 				: status === "received"
 					? ["cancelled", "printing"]
 					: job.kind === "service"
@@ -2141,6 +2219,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 							return {
 								...x,
 								status: "ready" as const,
+								history: [...(x.history ?? []), { status: "ready" as const, at: Date.now() }],
 								...(pay ? { paid: true, paymentMethod: "cash" as const, amount } : {}),
 								...(actor ? { actedByStaffId: actor.id, actedByStaffName: actor.name } : {}),
 								stationName: stationLabel,
@@ -2255,6 +2334,12 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 		},
 		[flash],
 	);
+	const updateKhataAccountPhone = useCallback((accountId: string, phone: string) => {
+		const trimmed = phone.trim();
+		setKhataAccounts((prev) =>
+			prev.map((a) => (a.id === accountId ? { ...a, phone: trimmed || undefined } : a)),
+		);
+	}, []);
 	const addKhataCharge = useCallback(
 		(input: { accountId: string; amount: number; reference?: string; note?: string }) => {
 			const amt = roundMoney(input.amount);
@@ -2367,6 +2452,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 			setKhataEntries(entries);
 		},
 		addKhataAccount,
+		updateKhataAccountPhone,
 		addKhataCharge,
 		recordKhataPayment,
 		chargeJobToKhata,
@@ -2422,7 +2508,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 	const printDoc = printJob && docs.find((doc) => doc.id === printJob.docId);
 	const navMain = navItems.filter((n) => n.id !== "settings");
 	const userLabel = isOfflineDemo
-		? "Offline demo"
+		? t("nav.offlineDemo")
 		: settings.ownerName || email.split("@")[0] || "User";
 
 	const goPage = (p: Page) => {
@@ -2456,7 +2542,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 					</span>
 					<div className="brand-text">
 						<span className="brand-wordmark">PrintHub</span>
-						<span className="brand-tag">Print desk</span>
+						<span className="brand-tag">{t("chrome.printDesk")}</span>
 					</div>
 					<button
 						type="button"
@@ -2469,9 +2555,11 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 				</div>
 				<nav className="sidebar-nav">
 					<p className="sidebar-section" id="sidebar-nav-label">
-						Workspace
+						{t("chrome.workspace")}
 					</p>
-					{navMain.map((n) => (
+					{navMain.map((n) => {
+						const navKey = n.id === "home" ? "nav.requests" : n.id === "shop" ? "nav.services" : "nav." + n.id;
+						return (
 						<button
 							key={n.id}
 							aria-current={page === n.id ? "page" : undefined}
@@ -2481,10 +2569,10 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 						>
 							<span className="navbtn-label">
 								<NavIcon name={n.icon} />
-								{n.label}
+								{t(navKey)}
 							</span>
 						</button>
-					))}
+					);})}
 				</nav>
 				<div className="sidebar-foot">
 					<AdSlot
@@ -2500,7 +2588,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 					>
 						<span className="navbtn-label">
 							<NavIcon name="suggestions" />
-							Suggestions
+							{t("nav.suggestions")}
 						</span>
 					</button>
 					{availableWorkers.length > 0 && (
@@ -2529,7 +2617,7 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 						</span>
 						<span className="user-chip-text">
 							<strong>{userLabel}</strong>
-							<span>{isOfflineDemo ? "Sign in free to unlock QR" : `${settings.shopName} · Settings`}</span>
+							<span>{isOfflineDemo ? t("nav.offlineDemo") : `${settings.shopName} · ${t("nav.settings")}`}</span>
 						</span>
 					</button>
 				</div>
@@ -2554,6 +2642,23 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 					<span className="app-topbar-title">{settings.shopName || "PrintHub"}</span>
 				</header>
 				<ToastStack message={msg} error={err} action={msgAction} onDismiss={dismissToast} />
+				{settings.pickupReminder?.enabled && (
+					<Suspense fallback={null}>
+						<PickupEndOfDayReminder
+							settings={settings}
+							jobs={jobs}
+							onView={() => {
+								try {
+									sessionStorage.setItem("pb.showPickups", "1");
+								} catch {
+									/* The event below also opens the list. */
+								}
+								window.dispatchEvent(new Event("pb:show-pickups"));
+								setPage("home");
+							}}
+						/>
+					</Suspense>
+				)}
 				{availableUpdate?.status === "available" && (
 					<div className="update-banner" role="status">
 						<span>
@@ -2589,26 +2694,17 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 								<path d="M11 12h1v4h1" />
 							</svg>
 							<span>
-								<strong>Offline demo mode</strong> — Local PDF tools and printing are enabled. Sign in free to unlock your shop QR and customer links.
+								<strong>{t("chrome.demoBannerTitle")}</strong> — {t("chrome.demoBannerBody")}
 							</span>
 						</span>
 						<button type="button" className="btn small secondary demo-banner-btn" onClick={exitOfflineDemo}>
-							Sign in free
+							{t("chrome.signInFree")}
 						</button>
 					</div>
 				)}
 				{!inTauri && page === "home" && (
 					<div className="browser-hint">
-						Preview mode —{" "}
-						<a
-							className="browser-hint-link"
-							href={DOWNLOAD_URL}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							install the desktop app
-						</a>{" "}
-						for customer QR and real printing.
+						{t("chrome.previewBanner")}
 					</div>
 				)}
 				{page === "home" && <HomePage c={ctx} />}
@@ -2673,6 +2769,8 @@ function PrintHub({ initialWorkspace }: { initialWorkspace: PrintWorkspace }) {
 						<ReleaseUpdateModal
 							manifest={releaseUpdate}
 							onClose={() => setReleaseUpdate(null)}
+							appConfig={appConfig}
+							previewAds={Boolean(settings.previewAds)}
 						/>
 					</Suspense>
 				)}
@@ -2747,6 +2845,7 @@ type Ctx = {
 	khataEntries: KhataEntry[];
 	restoreKhata: (accounts: KhataAccount[], entries: KhataEntry[]) => void;
 	addKhataAccount: (input: { name: string; phone?: string; notes?: string }) => KhataAccount;
+	updateKhataAccountPhone: (accountId: string, phone: string) => void;
 	addKhataCharge: (input: { accountId: string; amount: number; reference?: string; note?: string }) => void;
 	recordKhataPayment: (input: { accountId: string; amount: number; method: "cash" | "upi"; note?: string }) => void;
 	chargeJobToKhata: (job: Job, account: KhataAccount, amount?: number) => void;
@@ -2913,6 +3012,7 @@ function customerLiveConfig(s: Settings): QrLiveConfig {
 		colourDuplexRate: s.colourDuplexRate,
 		shopMode: on,
 		autoDeletePolicy: s.autoDeletePolicy ?? "off",
+		shopLanguage: s.language ?? getCurrentLang(),
 		queueDisplay: { ...normalizeQueueDisplay(s.queueDisplay), appDark: Boolean(s.darkMode) },
 		featuredServiceCount: s.featuredServiceCount === 4 ? 4 : 2,
 		services: on
@@ -3086,6 +3186,7 @@ function Auth({
 	);
 	const [pw, setPw] = useState("");
 	const [shop, setShop] = useState("");
+	const [refCode, setRefCode] = useState("");
 	const [resetCode, setResetCode] = useState("");
 	const [pairCode, setPairCode] = useState("");
 	const [computerName, setComputerName] = useState("Shop Counter PC");
@@ -3120,11 +3221,12 @@ function Auth({
 		}
 	};
 
+	const { t } = useI18n();
 	const title =
 		mode === "in"
-			? "Welcome back"
+			? t("auth.welcomeBack")
 			: mode === "up"
-				? "Create your workspace"
+				? t("auth.getStarted")
 				: mode === "forgot"
 					? "Reset your password"
 					: mode === "reset"
@@ -3132,9 +3234,9 @@ function Auth({
 						: "Pair this computer";
 	const subtitle =
 		mode === "in"
-			? "Sign in to your PrintHub workspace."
+			? t("auth.signInSubtitle")
 			: mode === "up"
-				? "Free account · documents stay on this PC."
+				? t("auth.createSubtitle")
 				: mode === "forgot"
 					? "Enter your account email to receive a single-use reset code."
 					: mode === "reset"
@@ -3142,7 +3244,10 @@ function Auth({
 						: "Enter the pairing code generated on another signed-in PrintHub PC.";
 
 	return (
-		<div className="auth-screen">
+		<div className="auth-screen" style={{ position: "relative" }}>
+			<div className="auth-lang-bar">
+				<LanguagePicker variant="compact" onChange={(code) => patch({ language: code })} />
+			</div>
 			<section className="auth-panel">
 				<div className="auth-panel-inner">
 					<div className="auth-logo">
@@ -3189,13 +3294,13 @@ function Auth({
 							}
 						>
 							<GoogleGlyph />
-							Continue with Google
+							{t("auth.continueGoogle")}
 						</button>
 					)}
 
 					{mode === "in" && (
 						<p className="auth-divider">
-							<span>or sign in with email</span>
+							<span>{t("auth.orEmail")}</span>
 						</p>
 					)}
 
@@ -3211,7 +3316,7 @@ function Auth({
 									if (r.role === "admin") onAdmin();
 									else onDone(r.profile.identities[0]?.email ?? email);
 								} else if (mode === "up") {
-									const u = await apiRegister(email, pw, shop);
+									const u = await apiRegister(email, pw, shop, refCode);
 									patch({ shopName: shop || u.shop_name });
 									onDone(u.identities[0]?.email ?? email);
 								} else if (mode === "forgot") {
@@ -3238,20 +3343,31 @@ function Auth({
 						}}
 					>
 						{mode === "up" && (
-							<div className="field">
-								<label htmlFor={`${authId}-shop`}>Shop name</label>
-								<input
-									id={`${authId}-shop`}
-									value={shop}
-									onChange={(e) => setShop(e.target.value)}
-									placeholder="e.g. Sri Sai Xerox"
-									required
-								/>
-							</div>
+							<>
+								<div className="field">
+									<label htmlFor={`${authId}-shop`}>{t("auth.shopName")}</label>
+									<input
+										id={`${authId}-shop`}
+										value={shop}
+										onChange={(e) => setShop(e.target.value)}
+										placeholder="e.g. Sri Sai Xerox"
+										required
+									/>
+								</div>
+								<div className="field">
+									<label htmlFor={`${authId}-ref`}>{t("referral.codeOptional")}</label>
+									<input
+										id={`${authId}-ref`}
+										value={refCode}
+										onChange={(e) => setRefCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 24))}
+										placeholder="PHXXXXXX"
+									/>
+								</div>
+							</>
 						)}
 						{(mode === "in" || mode === "up" || mode === "forgot") && (
 							<div className="field">
-								<label htmlFor={`${authId}-email`}>Email</label>
+								<label htmlFor={`${authId}-email`}>{t("auth.email")}</label>
 								<input
 									id={`${authId}-email`}
 									type="email"
@@ -3303,7 +3419,7 @@ function Auth({
 						{(mode === "in" || mode === "up" || mode === "reset") && (
 							<div className="field">
 								<label htmlFor={`${authId}-password`}>
-									{mode === "reset" ? "New password" : "Password"}
+									{mode === "reset" ? "New password" : t("auth.password")}
 								</label>
 								<div className="pw-wrap">
 									<input
@@ -3338,7 +3454,7 @@ function Auth({
 										checked={remember}
 										onChange={(e) => setRemember(e.target.checked)}
 									/>{" "}
-									Remember me
+									{t("auth.rememberEmail")}
 								</label>
 								<button
 									type="button"
@@ -3349,7 +3465,7 @@ function Auth({
 										setMode("forgot");
 									}}
 								>
-									Forgot password?
+									{t("auth.forgotPassword")}
 								</button>
 							</div>
 						)}
@@ -3359,11 +3475,11 @@ function Auth({
 							disabled={busy || !apiConfigured}
 						>
 							{busy
-								? "Please wait…"
+								? t("common.loading")
 								: mode === "in"
-									? "Sign in"
+									? t("auth.signIn")
 									: mode === "up"
-										? "Create account"
+										? t("auth.createAccount")
 										: mode === "forgot"
 											? "Send reset code"
 											: mode === "reset"
@@ -3385,7 +3501,7 @@ function Auth({
 										setNotice("");
 									}}
 								>
-									Create an account
+									{t("auth.createAccount")}
 								</button>
 								{" · "}
 								<button
@@ -3397,7 +3513,7 @@ function Auth({
 										setNotice("");
 									}}
 								>
-									Pair with a code
+									{t("auth.pairWithCode")}
 								</button>
 							</>
 						) : (
@@ -3438,31 +3554,31 @@ function Auth({
 							className="btn outline block auth-offline-btn"
 							onClick={() => onDone("test-mode@local")}
 						>
-							<OfflineGlyph /> Try offline demo
+							<OfflineGlyph /> {t("auth.tryOfflineDemo")}
 						</button>
 						<p className="small muted">
-							Try local printing and PDF tools without signing in. Sign in free to unlock shop QR &amp; customer links.
+							{t("auth.demoNote")}
 						</p>
 					</div>
 
 					<p className="auth-trust">
-						<ShieldGlyph /> Your documents stay on your device.
+						<ShieldGlyph /> {t("auth.stayOnDevice")}
 					</p>
 				</div>
 			</section>
 
 			<aside className="auth-hero">
 				<AuthFlowScene />
-				<h2 className="auth-hero-title">Print smarter.</h2>
+				<h2 className="auth-hero-title">{t("auth.heroTitle")}</h2>
 				<p className="auth-hero-text">
-					Receive files, prepare documents and print from one place.
+					{t("auth.heroDesc")}
 				</p>
 				<ol className="flow-steps" aria-hidden>
-					<li className="flow-step flow-step-1"><b>1</b> Scan QR</li>
+					<li className="flow-step flow-step-1"><b>1</b> {t("auth.stepScan")}</li>
 					<li className="flow-step-sep">→</li>
-					<li className="flow-step flow-step-2"><b>2</b> Receive on PC</li>
+					<li className="flow-step flow-step-2"><b>2</b> {t("auth.stepReceive")}</li>
 					<li className="flow-step-sep">→</li>
-					<li className="flow-step flow-step-3"><b>3</b> Print</li>
+					<li className="flow-step flow-step-3"><b>3</b> {t("auth.stepPrint")}</li>
 				</ol>
 			</aside>
 		</div>
@@ -3574,7 +3690,7 @@ function AuthFlowScene() {
 					<span className="flow-slot" />
 				</div>
 			</div>
-			<span className="flow-caption flow-caption-printer">Printer</span>
+			<span className="flow-caption flow-caption-printer">{translate("auth.printer")}</span>
 		</div>
 	);
 }
@@ -3695,17 +3811,17 @@ function ShopSetup({
 		deviceName: "Office PC",
 		shopMode: false,
 	});
+	const { t } = useI18n();
 	const setupId = useId();
 	return (
 		<div className="authwrap">
 			<div className="card authcard">
-				<h1>Welcome to PrintHub</h1>
+				<h1>{t("setup.welcome")}</h1>
 				<p className="muted">
-					Free printing workspace. Set a name for this computer and your shop or
-					office.
+					{t("setup.desc")}
 				</p>
 				<div className="field">
-					<label htmlFor={`${setupId}-device`}>Display name for this computer</label>
+					<label htmlFor={`${setupId}-device`}>{t("setup.pcName")}</label>
 					<input
 						id={`${setupId}-device`}
 						value={f.deviceName}
@@ -3714,12 +3830,12 @@ function ShopSetup({
 					/>
 				</div>
 				<div className="field">
-					<label htmlFor={`${setupId}-shop`}>Shop or workspace name *</label>
+					<label htmlFor={`${setupId}-shop`}>{t("setup.shopName")}</label>
 					<input
 						id={`${setupId}-shop`}
 						value={f.shopName}
 						onChange={(e) => setF({ ...f, shopName: e.target.value })}
-						placeholder="e.g. Sri Sai Xerox, Warangal"
+						placeholder={t("setup.shopPlaceholder")}
 					/>
 				</div>
 				{(["ownerName", "phone"] as const).map((k) => (
@@ -3727,8 +3843,8 @@ function ShopSetup({
 						<label htmlFor={`${setupId}-${k}`}>
 							{
 								{
-									ownerName: "Your name (optional)",
-									phone: "Mobile (optional)",
+									ownerName: t("setup.yourName"),
+									phone: t("setup.mobile"),
 								}[k]
 							}
 						</label>
@@ -3749,7 +3865,7 @@ function ShopSetup({
 						checked={f.shopMode}
 						onChange={(e) => setF({ ...f, shopMode: e.target.checked })}
 					/>
-					Printing shop mode (services, rates, cyber café tools)
+					{t("setup.shopMode")}
 				</label>
 				<button
 					type="button"
@@ -3759,7 +3875,7 @@ function ShopSetup({
 						patch(ensurePersistedReceiveSlug({ ...settings, ...f }))
 					}
 				>
-					Continue
+					{t("setup.continue")}
 				</button>
 			</div>
 		</div>
@@ -3807,6 +3923,7 @@ function cloudBridgeArgs(settings: Settings) {
 		merchantQrDataUrl,
 		shopMode: Boolean(settings.shopMode),
 		autoDeletePolicy: settings.autoDeletePolicy ?? "off",
+		shopLanguage: settings.language ?? getCurrentLang(),
 		featuredServiceCount: settings.featuredServiceCount === 4 ? 4 : 2,
 		services: settings.shopMode
 			? (settings.services ?? []).filter((svc) => svc.enabled).map(shopServicePayload)
@@ -4334,12 +4451,13 @@ function QrBrandingForm({
 function OfflineDemoQrGate({
 	c,
 	compact,
-	title = "Unlock QR printing & customer links",
+	title,
 }: {
 	c: Ctx;
 	compact?: boolean;
 	title?: string;
 }) {
+	const { t } = useI18n();
 	const titleId = useId();
 	return (
 		<div className={"demo-qr-gate" + (compact ? " demo-qr-gate--compact" : "")} role="region" aria-labelledby={titleId}>
@@ -4349,21 +4467,21 @@ function OfflineDemoQrGate({
 					<path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
 				</svg>
 			</span>
-			<h2 id={titleId} className="demo-qr-gate-title">{title}</h2>
+			<h2 id={titleId} className="demo-qr-gate-title">{title ?? t("transfer.demoGateTitle")}</h2>
 			<p className="demo-qr-gate-text">
-				Shop QR codes, customer upload links, and counter standees require a free PrintHub account so every shop gets its own permanent, private link.
+				{t("transfer.demoGateDesc")}
 			</p>
 			<ul className="demo-qr-gate-list">
-				<li>Permanent shop QR &amp; customer upload page</li>
-				<li>Printable A4/A5 counter standee</li>
-				<li>Mobile Counter <code>/staff</code> &amp; TV Queue links</li>
+				<li>{t("transfer.gateBullet1")}</li>
+				<li>{t("transfer.gateBullet2")}</li>
+				<li>{t("transfer.gateBullet3")}</li>
 			</ul>
 			<div className="demo-qr-gate-actions">
 				<button type="button" className="btn" onClick={c.exitOfflineDemo}>
-					Sign in / Create free account
+					{t("requests.signInToEnable")}
 				</button>
 				<button type="button" className="btn secondary" onClick={() => c.setPage("pdf")}>
-					Try PDF tools instead
+					{t("nav.pdf")}
 				</button>
 			</div>
 		</div>
@@ -4373,11 +4491,12 @@ function OfflineDemoQrGate({
 /** Offline demo: small inline lock notice for Shop computers, Mobile Counter and Staff phone links. */
 function OfflineDemoLockNotice({
 	onSignIn,
-	text = "Sign in free to link extra computers, set up your Mobile Counter (/staff), or activate your shop QR.",
+	text,
 }: {
 	onSignIn: () => void;
 	text?: string;
 }) {
+	const { t } = useI18n();
 	return (
 		<div className="demo-lock-notice" role="note">
 			<span className="demo-lock-notice-icon" aria-hidden="true">
@@ -4386,9 +4505,9 @@ function OfflineDemoLockNotice({
 					<path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
 				</svg>
 			</span>
-			<p>{text}</p>
+			<p>{text ?? t("devices.demoLockDesc")}</p>
 			<button type="button" className="btn small secondary" onClick={onSignIn}>
-				Sign in
+				{t("auth.signIn")}
 			</button>
 		</div>
 	);
@@ -4605,10 +4724,11 @@ function PrinterRoleSeg({
 	onChange: (r: PrinterColorRole) => void;
 	name: string;
 }) {
+	const { t } = useI18n();
 	const opts: { id: PrinterColorRole; label: string }[] = [
-		{ id: "both", label: "Both" },
-		{ id: "bw", label: "B&W only" },
-		{ id: "color", label: "Colour only" },
+		{ id: "both", label: t("printers.both") },
+		{ id: "bw", label: t("pdf.bw") },
+		{ id: "color", label: t("printers.colourOnly") },
 	];
 	return (
 		<div className="role-seg" role="radiogroup" aria-label={"Colour use for " + name}>
@@ -4629,15 +4749,16 @@ function PrinterRoleSeg({
 }
 
 function PrinterStatusBar({ c }: { c: Ctx }) {
+	const { t } = useI18n();
 	if (c.printers.length === 0) return null;
 	return (
 		<section className="printer-strip" aria-label="Printers">
 			<div className="printer-strip-head">
 				<span className="printer-strip-title">
-					<PrinterIcon size={16} aria-hidden="true" /> Printers
+					<PrinterIcon size={16} aria-hidden="true" /> {t("auth.printer")}
 				</span>
 				<button type="button" className="printer-strip-link" onClick={() => c.setPage("devices")}>
-					Manage in Devices
+					{t("requests.manageInDevices")}
 				</button>
 			</div>
 			<ul className="printer-strip-list">
@@ -4654,7 +4775,7 @@ function PrinterStatusBar({ c }: { c: Ctx }) {
 									{v.queued > 0 && <span className="printer-queued"> · +{v.queued} queued</span>}
 								</span>
 							</div>
-							<span className={"role-tag " + rule.role}>{roleShort(rule.role)}</span>
+							<span className={"role-tag " + rule.role}>{rule.role === "bw" ? t("pdf.bw") : rule.role === "color" ? t("printers.colourOnly") : t("requests.both")}</span>
 							<Toggle
 								label={(rule.enabled ? "Turn off " : "Turn on ") + p.name}
 								on={rule.enabled}
@@ -4669,6 +4790,7 @@ function PrinterStatusBar({ c }: { c: Ctx }) {
 }
 
 function HomePage({ c }: { c: Ctx }) {
+	const { t } = useI18n();
 	const { srv, qr, toggle, saveBranding, copyUrl } = useCustomerQr(c);
 	const qrOnline = Boolean(srv?.running);
 	const [qrView, setQrView] = useState<"preview" | "settings" | null>(null);
@@ -4677,6 +4799,30 @@ function HomePage({ c }: { c: Ctx }) {
 	const [drag, setDrag] = useState(false);
 	const [requestQ, setRequestQ] = useState("");
 	const [tab, setTab] = useState<RequestTab>("Waiting");
+	const [showPickups, setShowPickups] = useState(() => {
+		try {
+			if (sessionStorage.getItem("pb.showPickups") === "1") {
+				sessionStorage.removeItem("pb.showPickups");
+				return true;
+			}
+		} catch {
+			/* Ignore storage errors. */
+		}
+		return false;
+	});
+	const pickupCount = useMemo(() => pendingPickups(c.jobs).length, [c.jobs]);
+	useEffect(() => {
+		const open = () => {
+			try {
+				sessionStorage.removeItem("pb.showPickups");
+			} catch {
+				/* Ignore storage errors. */
+			}
+			setShowPickups(true);
+		};
+		window.addEventListener("pb:show-pickups", open);
+		return () => window.removeEventListener("pb:show-pickups", open);
+	}, []);
 	const [oldestFirst, setOldestFirst] = useState(false);
 	const [focusPageTarget, setFocusPageTarget] = useState<number | null>(null);
 	const [viewId, setViewId] = useState<string>();
@@ -4739,6 +4885,7 @@ function HomePage({ c }: { c: Ctx }) {
 		const id = sessionStorage.getItem("pb.focusRequest");
 		if (!id) return;
 		const request = c.jobs.find((job) => job.id === id);
+		if (request) setShowPickups(false);
 		if (request && requestTab(request) !== tab) {
 			setTab(requestTab(request));
 			setRequestQ("");
@@ -4786,8 +4933,8 @@ function HomePage({ c }: { c: Ctx }) {
 		<div className="page-container wide home-page">
 			<header className="home-header">
 				<div className="home-header-text">
-					<h1>Print requests</h1>
-					<p className="home-sub">Manage and track your print requests</p>
+					<h1>{t("requests.title")}</h1>
+					<p className="home-sub">{t("requests.subtitle")}</p>
 				</div>
 				<div className="home-header-actions">
 					{c.isOfflineDemo ? (
@@ -4801,7 +4948,7 @@ function HomePage({ c }: { c: Ctx }) {
 								<rect x="4" y="10.5" width="16" height="10" rx="2.5" />
 								<path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
 							</svg>
-							<span>Customer QR · Sign in to unlock</span>
+							<span>{t("requests.signInToEnable")}</span>
 						</button>
 					) : (
 					<div className="status-pill">
@@ -4810,7 +4957,7 @@ function HomePage({ c }: { c: Ctx }) {
 							role="status"
 							aria-label="Customer QR status"
 						>
-							{qrOnline ? "Online" : "Offline"}
+							{qrOnline ? t("devices.online") : t("devices.offline")}
 						</span>
 						<Toggle
 							label="Customer QR uploads"
@@ -4848,7 +4995,7 @@ function HomePage({ c }: { c: Ctx }) {
 							<path d="M8 21h8" />
 							<path d="M12 17v4" />
 						</svg>
-						Queue display
+						{t("requests.queueDisplay")}
 					</button>
 					)}
 					{!c.isOfflineDemo && qrOnline && qr && (
@@ -4858,7 +5005,7 @@ function HomePage({ c }: { c: Ctx }) {
 							aria-haspopup="dialog"
 							onClick={() => setQrView("preview")}
 						>
-							Show QR
+							{t("requests.showQr")}
 						</button>
 					)}
 					<button
@@ -4866,7 +5013,7 @@ function HomePage({ c }: { c: Ctx }) {
 						className="btn"
 						onClick={() => input.current?.click()}
 					>
-						+ Add from PC
+						{t("requests.addFromPcPlus")}
 					</button>
 				</div>
 			</header>
@@ -5047,16 +5194,28 @@ function HomePage({ c }: { c: Ctx }) {
 					<button
 						key={name}
 						type="button"
-						className={name === tab ? "on" : ""}
-						aria-pressed={name === tab}
-						onClick={() => setTab(name)}
+						className={!showPickups && name === tab ? "on" : ""}
+						aria-pressed={!showPickups && name === tab}
+						onClick={() => {
+							setShowPickups(false);
+							setTab(name);
+						}}
 					>
-						{name}{" "}
+						{t("requests." + name.toLowerCase())}{" "}
 						<span className="count-badge">
 							{requests.filter((job) => requestTab(job) === name).length}
 						</span>
 					</button>
 				))}
+				<button
+					type="button"
+					className={"tp-pickup-chip" + (showPickups ? " on" : "")}
+					aria-pressed={showPickups}
+					onClick={() => setShowPickups((v) => !v)}
+				>
+					{t("pickup.title")}{" "}
+					<span className="count-badge tp-count" data-testid="pickup-count">{pickupCount}</span>
+				</button>
 				{printedUnpaid.length > 0 && (
 					<button
 						type="button"
@@ -5064,12 +5223,49 @@ function HomePage({ c }: { c: Ctx }) {
 						title="Marks every unpaid printed bill as Paid (Cash)"
 						onClick={() => bulkMarkPrintedPaid(c, printedUnpaid)}
 					>
-						Mark all printed paid ({printedUnpaid.length})
+						{t("requests.bulkMarkPaid")} ({printedUnpaid.length})
 					</button>
 				)}
 			</fieldset>
 
-			{!tabJobs.length ? (
+			{showPickups ? (
+				<Suspense fallback={<div className="muted">{t("common.loading")}</div>}>
+					<PendingPickupsPanel
+						jobs={c.jobs}
+						settings={c.settings}
+						query={requestQ}
+						onQuery={setRequestQ}
+						accounts={c.khataAccounts}
+						entries={c.khataEntries}
+						estimate={(j) => {
+							if (!c.settings.pricingEnabled) return 0;
+							try {
+								return computeJobAmount(c.settings, j);
+							} catch {
+								return j.customerEstimate?.total ?? 0;
+							}
+						}}
+						onCollect={async (j) => {
+							await c.updateRequestStatus(j, "collected");
+							c.flash(t("pickup.collectedDone", { token: j.token }));
+						}}
+						onSavePhone={(j, phone) => {
+							void c.setJobs((list) =>
+								list.map((x) => (x.id === j.id ? { ...x, customerPhone: phone } : x)),
+							).catch(c.fail);
+						}}
+						onChargeKhata={(j, accId, amount) => {
+							const acc = c.khataAccounts.find((a) => a.id === accId);
+							if (acc) c.chargeJobToKhata(j, acc, amount);
+						}}
+						onCreateKhata={(j, input, amount) => {
+							const acc = c.addKhataAccount(input);
+							c.chargeJobToKhata(j, acc, amount);
+						}}
+						onError={c.fail}
+					/>
+				</Suspense>
+			) : !tabJobs.length ? (
 				<section
 					className={"home-empty" + (drag ? " over" : "")}
 					aria-label={
@@ -5087,13 +5283,13 @@ function HomePage({ c }: { c: Ctx }) {
 					onDrop={tab === "Waiting" ? onDropFiles : undefined}
 				>
 					<div className="home-empty-inner">
-						<p className="home-empty-title">No {tab.toLowerCase()} requests</p>
+						<p className="home-empty-title">{tab === "Waiting" ? t("requests.emptyWaiting") : tab === "Completed" ? t("requests.emptyCompleted") : t("requests.emptyRejected")}</p>
 						{tab === "Waiting" && (
 							<>
 								<p className="muted small">
 									{c.isOfflineDemo
-										? "Drop a PDF or image here, or add one from this PC."
-										: "Drop a PDF or image here, add from this PC, or let customers scan your shop QR."}
+										? t("requests.dropHint")
+										: t("requests.dropHint")}
 								</p>
 								<div className="home-empty-actions">
 									<button
@@ -5101,7 +5297,7 @@ function HomePage({ c }: { c: Ctx }) {
 										className="btn"
 										onClick={() => input.current?.click()}
 									>
-										Add from PC
+										{t("requests.addFromPc")}
 									</button>
 								</div>
 							</>
@@ -5218,6 +5414,11 @@ function HomePage({ c }: { c: Ctx }) {
 											</td>
 											<td className="request-file">
 												<strong className="request-customer">{label}</strong>
+												{j.reprintOf && (
+													<span className="ph-reprint-badge">
+														{t("requests.reprintOf", { id: j.reprintOf })}
+													</span>
+												)}
 												{customerName && (
 													<span className="request-meta request-file-name">
 														{j.title}
@@ -5287,6 +5488,16 @@ function HomePage({ c }: { c: Ctx }) {
 																	` · ${options.pagesPerSheet}-up`}
 																{doc.size > 0 && ` · ${fmtSize(doc.size)}`}
 															</span>
+															{c.settings.pricingEnabled && j.customerEstimate && (
+																<span
+																	className="request-est-badge"
+																	title="Live estimate shown to the customer before uploading · Final amount confirmed at counter"
+																>
+																	Customer saw: Est. {fmtRs(j.customerEstimate.total)}
+																	{j.customerEstimate.summary ? ` (${j.customerEstimate.summary})` : ""}
+																	{j.customerEstimate.hasCounterPriced ? " + counter" : ""}
+																</span>
+															)}
 														</>
 													)}
 												</div>
@@ -5419,17 +5630,32 @@ function HomePage({ c }: { c: Ctx }) {
 														</>
 													)}
 													{j.status === "ready" && (
-														<button
-															type="button"
-															className="btn small"
-															onClick={() =>
-																void c
-																	.updateRequestStatus(j, "collected")
-																	.catch(c.fail)
-															}
-														>
-															Collected
-														</button>
+														<>
+															<button
+																type="button"
+																className="btn small"
+																onClick={() =>
+																	void c
+																		.updateRequestStatus(j, "collected")
+																		.catch(c.fail)
+																}
+															>
+																Collected
+															</button>
+															<button
+																type="button"
+																className="btn small wa-btn-outline"
+																title={t("whatsapp.sendReadyTitle")}
+																onClick={() => {
+																	const msg = formatReadyAlertMessage(c.settings, j);
+																	const norm = normalizeIndianMobile(j.customerPhone || "");
+																	void openWhatsApp(norm || "", msg);
+																}}
+															>
+																<MessageCircle size={13} aria-hidden="true" />
+																<span>{t("whatsapp.sendReady")}</span>
+															</button>
+														</>
 													)}
 													{j.status === "cancelled" && doc && (
 														<button
@@ -5606,12 +5832,13 @@ function PairingCode({
 }
 
 function TransferPage({ c }: { c: Ctx }) {
+	const { t } = useI18n();
 	const [pair, setPair] = useState<DevicePairing | null>(null);
 	const [pairing, setPairing] = useState(false);
 	const [expired, setExpired] = useState<SessionExpiredError | null>(null);
 	if (c.isOfflineDemo) {
 		return (
-			<Head title="Transfer" sub="Customer uploads and computer pairing codes.">
+			<Head title={t("transfer.title")} sub={t("transfer.subtitle")}>
 				<div className="card transfer-card demo-transfer-gate-card">
 					<OfflineDemoQrGate c={c} />
 				</div>
@@ -5619,14 +5846,14 @@ function TransferPage({ c }: { c: Ctx }) {
 		);
 	}
 	return (
-		<Head title="Transfer" sub="Customer uploads and computer pairing codes.">
+		<Head title={t("transfer.title")} sub={t("transfer.subtitle")}>
 			<div className="grid two transfer-grid">
 				<div className="card transfer-card">
-					<h2 className="transfer-card-title">Customer upload (QR)</h2>
+					<h2 className="transfer-card-title">{t("transfer.qrCard")}</h2>
 					<ReceiveQrPanel c={c} onOpenWorkspace={() => c.setPage("settings")} />
 				</div>
 				<div className="card transfer-card transfer-card--pair">
-					<h2 className="transfer-card-title">Computer pairing</h2>
+					<h2 className="transfer-card-title">{t("devices.pairingCode")}</h2>
 					<p className="small muted">
 						Generate a QR and code for device pairing.
 					</p>
@@ -5721,10 +5948,11 @@ function ShopPage({ c }: { c: Ctx }) {
 }
 
 function DevicesPage(c: Ctx) {
+	const { t } = useI18n();
 	return (
 		<Head
-			title="Devices"
-			sub="Printers, the computers in your shop, and phone control."
+			title={t("devices.title")}
+			sub={t("devices.subtitle")}
 		>
 			<Printers {...c} embedded />
 			<Suspense fallback={<div className="muted" style={{ padding: 12 }}>Loading devices…</div>}>
@@ -6208,6 +6436,7 @@ function PrintSettingsDialog({
 }
 
 function FilesPage(c: Ctx) {
+	const { t } = useI18n();
 	const [over, setOver] = useState(false);
 	const [q, setQ] = useState("");
 	const [srcF, setSrcF] = useState("all");
@@ -6307,12 +6536,8 @@ function FilesPage(c: Ctx) {
 	const pageDocs = filesPager.pageItems;
 	return (
 		<Head
-			title="Files"
-			sub={
-				c.isOfflineDemo
-					? "Files added from this PC. Everything stays on this computer."
-					: "From customer QR or from this PC. Everything stays on this computer."
-			}
+			title={t("files.title")}
+			sub={t("files.subtitle")}
 		>
 			<div className="files-page">
 				<section
@@ -6322,13 +6547,13 @@ function FilesPage(c: Ctx) {
 				>
 					<div className="files-drop-badge" aria-hidden="true"><UploadCloud size={26} /></div>
 					<div className="files-drop-text">
-						<strong>Drop PDF, Word, or image files here</strong>
+						<strong>{t("pdf.dropFile")}</strong>
 						<div className="small muted">
-							Max {c.settings.maxUploadMb ?? 100} MB · Auto-cleanup after {c.settings.retentionDays} day(s) · Duplicate detection
+							{t("files.autoCleanInfo", { mb: c.settings.maxUploadMb ?? 100, days: c.settings.retentionDays })}
 						</div>
 					</div>
 					<button type="button" className="btn" onClick={() => input.current?.click()}>
-						Choose files
+						{t("files.chooseFiles")}
 					</button>
 					<input
 						ref={input}
@@ -6342,27 +6567,27 @@ function FilesPage(c: Ctx) {
 				<div className="files-toolbar" role="search">
 					<div className="files-search">
 						<Search size={16} aria-hidden="true" />
-						<input aria-label="Search files" placeholder="Search files…" value={q} onChange={(e) => setQ(e.target.value)} />
+						<input aria-label="Search files" placeholder={t("files.searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} />
 					</div>
 					<select aria-label="Source" value={srcF} onChange={(e) => setSrcF(e.target.value)}>
-						<option value="all">All sources</option><option value="qr">Customer QR</option><option value="import">Imported</option><option value="editor">Editor</option>
+						<option value="all">{t("common.all")}</option><option value="qr">QR</option><option value="import">PC</option><option value="editor">{t("pdf.editDoc")}</option>
 					</select>
 					<select aria-label="Sort" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
 						<option value="new">Newest first</option><option value="old">Oldest first</option><option value="name">Name</option><option value="size">Size</option><option value="pages">Pages</option>
 					</select>
 					<div className="files-toolbar-actions">
-						<button type="button" className="btn secondary" onClick={cleanDuplicates}>Delete duplicates</button>
-						<button type="button" className="btn secondary" onClick={cleanExpired}>Clean expired</button>
+						<button type="button" className="btn secondary" onClick={cleanDuplicates}>{t("files.deleteDuplicates")}</button>
+						<button type="button" className="btn secondary" onClick={cleanExpired}>{t("files.cleanExpired")}</button>
 					</div>
 				</div>
 				<div className="card section-card files-workspace">
-					<h2 className="card-title">Workspace ({c.docs.length})</h2>
+					<h2 className="card-title">{t("files.workspaceCount", { count: c.docs.length })}</h2>
 					{c.docs.length === 0 && (
 						<div className="files-empty">
 							<div className="files-empty-icon" aria-hidden="true"><FolderOpen size={30} /></div>
-							<strong>No documents yet</strong>
-							<p className="muted small">{c.isOfflineDemo ? "Drop files above or use Choose files." : "Drop files above or receive from customer QR on Home."}</p>
-							<button type="button" className="btn secondary" onClick={() => input.current?.click()}>Choose files</button>
+							<strong>{t("files.noDocsYet")}</strong>
+							<p className="muted small">{t("files.dropOrChoose")}</p>
+							<button type="button" className="btn secondary" onClick={() => input.current?.click()}>{t("files.chooseFiles")}</button>
 						</div>
 					)}
 					{c.docs.length > 0 && shownDocs.length === 0 && (
@@ -6621,6 +6846,7 @@ function PageRangeField({
 }
 
 function Editor(c: Ctx) {
+	const { t } = useI18n();
 	const { fail } = c;
 	const [pdfTab, setPdfTab] = useState<"edit" | "idcard" | "passport" | "cleanscan" | "mergenup">("edit");
 	const [sel, setSel] = useState(
@@ -7006,9 +7232,9 @@ function Editor(c: Ctx) {
 		<div className="page-container wide pdf-tools-page">
 			<header className="home-header pdf-tools-header">
 				<div className="home-header-text">
-					<h1>PDF tools</h1>
+					<h1>{t("pdf.title")}</h1>
 					<p className="home-sub">
-						Edit a waiting document, then send it to print.
+						{t("pdf.subtitle")}
 					</p>
 				</div>
 				{toolDocs.length > 0 && (
@@ -7073,7 +7299,7 @@ function Editor(c: Ctx) {
 					className={pdfTab === "edit" ? "on" : ""}
 					onClick={() => setPdfTab("edit")}
 				>
-					Edit document
+					{t("pdf.editDoc")}
 				</button>
 				<button
 					type="button"
@@ -7082,7 +7308,7 @@ function Editor(c: Ctx) {
 					className={pdfTab === "idcard" ? "on" : ""}
 					onClick={() => setPdfTab("idcard")}
 				>
-					ID Card 2-in-1
+					{t("pdf.idCardTab")}
 				</button>
 				<button
 					type="button"
@@ -7091,7 +7317,7 @@ function Editor(c: Ctx) {
 					className={pdfTab === "passport" ? "on" : ""}
 					onClick={() => setPdfTab("passport")}
 				>
-					Passport photos
+					{t("pdf.passport")}
 				</button>
 				<button
 					type="button"
@@ -7100,7 +7326,7 @@ function Editor(c: Ctx) {
 					className={pdfTab === "cleanscan" ? "on" : ""}
 					onClick={() => setPdfTab("cleanscan")}
 				>
-					Clean scan
+					{t("pdf.cleanScan")}
 				</button>
 				<button
 					type="button"
@@ -7109,7 +7335,7 @@ function Editor(c: Ctx) {
 					className={pdfTab === "mergenup" ? "on" : ""}
 					onClick={() => setPdfTab("mergenup")}
 				>
-					Merge &amp; N-up
+					{t("pdf.mergeNup")}
 				</button>
 			</div>
 			{pdfTab === "cleanscan" && (
@@ -7205,10 +7431,9 @@ function Editor(c: Ctx) {
 			)}
 			{pdfTab === "edit" && toolDocs.length === 0 && (
 				<div className="pdf-tools-empty card section-card">
-					<p className="pdf-tools-empty-title">Nothing to edit</p>
+					<p className="pdf-tools-empty-title">{t("pdf.nothingToEdit")}</p>
 					<p className="muted small pdf-tools-empty-hint">
-						Open a file from <strong>Print requests</strong> or upload one to
-						edit it here.
+						{t("pdf.nothingToEditHint")}
 					</p>
 					<div className="pdf-tools-empty-actions">
 						<button
@@ -7216,14 +7441,14 @@ function Editor(c: Ctx) {
 							className="btn"
 							onClick={() => c.setPage("home")}
 						>
-							Open Print requests
+							{t("pdf.openRequests")}
 						</button>
 						<button
 							type="button"
 							className="btn secondary"
 							onClick={() => uploadRef.current?.click()}
 						>
-							Upload from PC
+							{t("pdf.uploadFromPc")}
 						</button>
 					</div>
 				</div>
@@ -8086,8 +8311,27 @@ function FeaturedServicesControl({ c }: { c: Ctx }) {
 	);
 }
 
+function updateServiceRate(s: ServiceDef, value: string): ServiceDef {
+	if (s.id === TYPING_SERVICE_ID && !s.custom) {
+		const rate = parseTypingRate(value);
+		const mode: "page" | "flat" = s.unit === "page" ? "page" : "flat";
+		const prev = s.typing ?? { defaultMode: mode, perPage: null, flat: null };
+		return {
+			...s,
+			price: rate ?? 0,
+			typing: {
+				...prev,
+				defaultMode: mode,
+				...(mode === "page" ? { perPage: rate } : { flat: rate }),
+			},
+		};
+	}
+	return { ...s, price: Math.max(0, Number(value) || 0) };
+}
+
 function Services(c: Ctx & { embedded?: boolean; onEdit?: (svc: ServiceDef) => void }) {
 	const rateId = useId();
+	const { t } = useI18n();
 	const body = (
 		<>
 			<FeaturedServicesControl c={c} />
@@ -8181,12 +8425,15 @@ function Services(c: Ctx & { embedded?: boolean; onEdit?: (svc: ServiceDef) => v
 									step="0.5"
 									inputMode="decimal"
 									aria-label={s.name + " rate per " + s.unit}
-									value={s.price}
+									value={s.id === TYPING_SERVICE_ID && !s.custom && s.typing
+										? (s.typing.defaultMode === "flat" && s.unit === "job" ? s.typing.flat : s.unit === "page" ? s.typing.perPage : s.typing.flat) ?? ""
+										: s.price}
+									placeholder={s.id === TYPING_SERVICE_ID && !s.custom ? t("typing.notSet") : undefined}
 									onChange={(e) =>
 										c.patch({
 											services: c.settings.services.map((x) =>
 												x.id === s.id
-													? { ...x, price: Math.max(0, Number(e.target.value) || 0) }
+													? updateServiceRate(x, e.target.value)
 													: x,
 											),
 										})
@@ -8287,6 +8534,7 @@ function Pricing(c: Ctx & { embedded?: boolean }) {
 }
 
 function Printers(c: Ctx & { embedded?: boolean }) {
+	const { t } = useI18n();
 	const [busy, setBusy] = useState(false);
 	const list = c.printers;
 	const { refreshPrinters, flash, fail } = c;
@@ -8316,20 +8564,19 @@ function Printers(c: Ctx & { embedded?: boolean }) {
 		<div className="card section-card">
 			<div className="spread">
 				<h2 className="card-title" style={{ margin: 0 }}>
-					Connected printers
+					{t("printers.connected")}
 				</h2>
 				<button type="button" className="btn secondary" disabled={busy} onClick={() => void detect()}>
-					{busy ? "Detecting…" : "Detect again"}
+					{busy ? t("common.loading") : t("printers.detectAgain")}
 				</button>
 			</div>
 			{!inTauri && (
 				<div className="notice" style={{ margin: "12px 0" }}>
-					Browser review mode — showing samples. Real detection runs in the
-					installed Windows/macOS app.
+					{t("printers.browserSample")}
 				</div>
 			)}
 			<p className="small muted printers-helper printers-helper-top">
-				1 printer queues jobs automatically. With 2+ printers, PrintHub picks an idle matching printer.
+				{t("printers.autoHint")}
 			</p>
 			{list.length === 0 ? (
 				<p className="small muted">No printers found. Check the printer is on and connected.</p>
@@ -8352,11 +8599,11 @@ function Printers(c: Ctx & { embedded?: boolean }) {
 											{v.queued > 0 && <span className="printer-queued"> · +{v.queued} queued</span>}
 										</span>
 									</div>
-									{p.is_default && <span className="pill blue">★ Default</span>}
+									{p.is_default && <span className="pill blue">{t("printers.defaultStar")}</span>}
 								</div>
 								<div className="printer-card-controls">
 									<div className="printer-control">
-										<span className="printer-control-label">Use this printer for</span>
+										<span className="printer-control-label">{t("printers.useFor")}</span>
 										<PrinterRoleSeg
 											name={p.name}
 											value={rule.role}
@@ -8364,7 +8611,7 @@ function Printers(c: Ctx & { embedded?: boolean }) {
 										/>
 									</div>
 									<div className="printer-control printer-power">
-										<span className="printer-control-label">Power</span>
+										<span className="printer-control-label">{t("printers.power")}</span>
 										<span className="printer-switch">
 											<Toggle
 												label={(rule.enabled ? "Turn off " : "Turn on ") + p.name}
@@ -8372,7 +8619,7 @@ function Printers(c: Ctx & { embedded?: boolean }) {
 												onChange={(on) => c.setPrinterRule(p.name, { enabled: on })}
 											/>
 											<span className={"printer-switch-text " + (rule.enabled ? "on" : "off")}>
-												{rule.enabled ? "On" : "Off"}
+												{rule.enabled ? t("common.on") : t("common.off")}
 											</span>
 										</span>
 									</div>
@@ -8383,7 +8630,7 @@ function Printers(c: Ctx & { embedded?: boolean }) {
 				</ul>
 			)}
 			<p className="small muted printers-helper">
-				Printers installed on this computer appear here automatically.
+				{t("printers.installedHint")}
 			</p>
 		</div>
 	);
@@ -8557,8 +8804,12 @@ function jobsCsv(jobs: Job[], pricing: boolean): string {
 		const safe = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
 		return `"${safe.replaceAll('"', '""')}"`;
 	};
-	const rows = jobs.map((j) => [j.token, j.requestNo, j.title, j.kind, j.status, j.pages, pricing ? j.amount : "", j.paid ? "paid" : pricing ? "unpaid" : "", j.paymentMethod ?? "", new Date(j.createdAt).toISOString()].map(esc).join(","));
-	return ["token,request_no,title,kind,status,pages,amount,payment,method,created_at", ...rows].join("\n");
+	const rows = jobs.map((j) => [j.token, j.requestNo, j.title, j.kind, j.status, j.pages, pricing ? j.amount : "", j.paid ? "paid" : pricing ? "unpaid" : "", j.paymentMethod ?? "", new Date(j.createdAt).toISOString(), ...(() => {
+		const ty = typingTotalsForJob(j);
+		const notes = (j.walkInItems ?? []).filter((it) => it.serviceId === TYPING_SERVICE_ID && it.note).map((it) => it.note).join("; ");
+		return [pricing ? ty.amount : "", ty.pages, notes];
+	})()].map(esc).join(","));
+	return ["token,request_no,title,kind,status,pages,amount,payment,method,created_at,typing_dtp_amount,typing_dtp_pages,typing_dtp_notes", ...rows].join("\n");
 }
 function receiptText(settings: Settings, j: Job): string {
 	return [settings.shopName || "PrintHub shop", settings.address, settings.phone, "--------------------------------",
@@ -8568,11 +8819,18 @@ function receiptText(settings: Settings, j: Job): string {
 		settings.upiId ? `UPI: ${settings.upiId}` : "", "--------------------------------", settings.receiptFooter || "Thank you."].filter(Boolean).join("\n");
 }
 const fmtRs = (n: number) => "₹" + (Number.isInteger(n) ? String(n) : n.toFixed(2));
+function computeServiceJobAmount(settings: Settings, j: Job): number {
+	const svc = settings.services.find((sv) => sv.id === j.serviceId);
+	if (svc?.id === TYPING_SERVICE_ID && !svc.custom && svc.typing) {
+		return svc.unit === "job" ? svc.price : Math.round(svc.price * Math.max(1, j.pages) * 100) / 100;
+	}
+	return (svc?.price ?? 0) * Math.max(1, j.pages);
+}
 function computeJobAmount(settings: Settings, j: Job): number {
 	return j.kind === "print"
 		? quote(settings, pagesToPrint(j.pages, j.options?.pageRange ?? ""), j.options ?? defaultOptions) +
 				requestedServicesTotal(settings, j.requestedServices)
-		: (settings.services.find((sv) => sv.id === j.serviceId)?.price ?? 0) * Math.max(1, j.pages);
+		: computeServiceJobAmount(settings, j);
 }
 function payStamp(c: Ctx) {
 	return {
@@ -8674,6 +8932,7 @@ function bulkMarkPrintedPaid(c: Ctx, targets: Job[]) {
 }
 
 function Billing(c: Ctx & { embedded?: boolean }) {
+	const { t } = useI18n();
 	const [billingTab, setBillingTab] = useState<"bills" | "khata">("bills");
 	const [q, setQ] = useState("");
 	const khataDue = useMemo(
@@ -8683,6 +8942,79 @@ function Billing(c: Ctx & { embedded?: boolean }) {
 	const [payF, setPayF] = useState("all");
 	const [collect, setCollect] = useState<Job | null>(null);
 	const [payQr, setPayQr] = useState("");
+	const [walkInOpen, setWalkInOpen] = useState(false);
+	const [walkInTyping, setWalkInTyping] = useState(false);
+	const [waBillJob, setWaBillJob] = useState<Job | null>(null);
+	const [gstJob, setGstJob] = useState<Job | null>(null);
+
+	const handleSaveWalkInBill = (res: WalkInBillResult): Job => {
+		const summaryTitle = res.items
+			.map((it) => (it.qty > 1 ? `${it.name} ×${it.qty}` : it.name))
+			.join(", ");
+		const isPaid = res.paymentMethod !== "unpaid";
+		const newJob: Job = {
+			id: uid(),
+			requestNo: nextRequestNo(),
+			token: newToken(c.jobs.map((x) => x.token)),
+			title: summaryTitle,
+			kind: "service",
+			status: "collected",
+			pages: res.items.reduce((s, it) => s + (it.typingPages ?? it.qty), 0),
+			amount: res.total,
+			createdAt: Date.now(),
+			paid: isPaid,
+			...(isPaid ? { paymentMethod: res.paymentMethod as PaymentMethod } : {}),
+			...(res.khataAccount
+				? {
+						khataAccountId: res.khataAccount.id,
+						khataAccountName: res.khataAccount.name,
+					}
+				: {}),
+			...(res.customerName ? { customerName: res.customerName } : {}),
+			...(res.customerPhone ? { customerPhone: res.customerPhone } : {}),
+			walkInItems: res.items,
+			note: "Walk-in counter bill",
+			...payStamp(c),
+		};
+		c.setJobs((prev) => [newJob, ...prev]);
+		if (res.paymentMethod === "khata" && res.khataAccount) {
+			c.chargeJobToKhata(newJob, res.khataAccount, res.total);
+		} else {
+			const methodLabel =
+				res.paymentMethod === "upi"
+					? "UPI"
+					: res.paymentMethod === "cash"
+						? "Cash"
+						: "Unpaid";
+			c.flash(`Walk-in bill ${newJob.token} saved (${fmtRs(res.total)} · ${methodLabel})`);
+		}
+		return newJob;
+	};
+
+	const jobPhone = (j: Job): string => {
+		if (j.customerPhone?.trim()) return j.customerPhone.trim();
+		if (j.khataAccountId) {
+			const acc = c.khataAccounts.find((a) => a.id === j.khataAccountId);
+			if (acc?.phone?.trim()) return acc.phone.trim();
+		}
+		return "";
+	};
+
+	const handleBillWhatsApp = async (j: Job) => {
+		const rawPhone = jobPhone(j);
+		const norm = normalizeIndianMobile(rawPhone);
+		if (!norm) {
+			setWaBillJob(j);
+			return;
+		}
+		const msg = formatBillWhatsAppMessage(c.settings, j);
+		const res = await openWhatsApp(norm, msg);
+		if (!res.ok) {
+			c.flash(res.error);
+			return;
+		}
+		c.flash(`Opened WhatsApp bill for ${j.token}`);
+	};
 	const collectReady = upiCounterReady(c.settings);
 	const showMerchantQr = collectShowsMerchantQr(c.settings);
 	const hasDynamicId = validUpiId(c.settings.upiId ?? "");
@@ -8733,7 +9065,7 @@ function Billing(c: Ctx & { embedded?: boolean }) {
 	const monthStart = (() => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d.getTime(); })();
 	const billActions = (j: Job) => (
 		<div className="row">
-			{!j.paid && collectReady && <button type="button" className="btn small" onClick={() => setCollect(j)}>Collect UPI</button>}
+			{!j.paid && collectReady && <button type="button" className="btn small" onClick={() => setCollect(j)}>{t("billing.collectUpi")}</button>}
 			{!j.paid && (["cash", "upi"] as const).map((m) => <button key={m} type="button" className="btn small" onClick={() => markPaid(c, j, true, m)}>Paid {m.toUpperCase()}</button>)}
 			{!j.paid && trackOn && (
 				<KhataPickerButton
@@ -8753,21 +9085,28 @@ function Billing(c: Ctx & { embedded?: boolean }) {
 				/>
 			)}
 			{j.paid && <button type="button" className="btn small secondary" onClick={() => markPaid(c, j, false)}>Undo paid</button>}
-			<button type="button" className="btn small secondary" onClick={() => downloadText(`receipt-${j.token}.txt`, receiptText(c.settings, j), "text/plain")}>Receipt</button>
+			<button type="button" className="btn small wa-btn-outline" onClick={() => void handleBillWhatsApp(j)} title={t("whatsapp.sendTitle")}><MessageCircle size={13} aria-hidden="true" /><span>{t("billing.sendWhatsApp")}</span></button>
+			{c.settings.gst?.enabled && (
+				<button type="button" className="btn small secondary" onClick={() => setGstJob(j)}>
+					{j.gstInvoice ? t("gst.viewInvoice") : t("gst.taxInvoice")}
+				</button>
+			)}
+			<button type="button" className="btn small secondary" onClick={() => printThermalReceipt(c.settings, j)} title={t("common.print")}>{t("common.print")}</button>
+			<button type="button" className="btn small secondary" onClick={() => downloadText(`receipt-${j.token}.txt`, receiptText(c.settings, j), "text/plain")}>{t("billing.printReceipt")}</button>
 		</div>
 	);
 	const payStatusBadge = (j: Job) =>
 		!j.paid ? (
-			<span className="pill amber">Unpaid</span>
+			<span className="pill amber">{t("common.unpaid")}</span>
 		) : j.paymentMethod === "khata" ? (
-			<span className="pill khata">Khata{j.khataAccountName ? ` · ${j.khataAccountName}` : ""}</span>
+			<span className="pill khata">{t("common.khata")}{j.khataAccountName ? ` · ${j.khataAccountName}` : ""}</span>
 		) : (
-			<span className="pill green">Paid{j.paymentMethod ? ` · ${j.paymentMethod.toUpperCase()}` : ""}</span>
+			<span className="pill green">{t("common.paid")}{j.paymentMethod ? ` · ${j.paymentMethod.toUpperCase()}` : ""}</span>
 		);
 	const body = !c.settings.pricingEnabled ? (
-		<div className="card section-card"><h2 className="card-title">Pricing is OFF</h2>
+		<div className="card section-card"><h2 className="card-title">{t("billing.pricingOffNotice")}</h2>
 			<p className="muted">No prices, bills or payment tracking are shown anywhere. Turn pricing on only if you want in-app rates, receipts and revenue reports.</p>
-			<div className="row"><button type="button" className="btn" onClick={() => c.patch({ pricingEnabled: true })}>Enable pricing &amp; billing</button>
+			<div className="row"><button type="button" className="btn" onClick={() => c.patch({ pricingEnabled: true })}>{t("billing.enablePricing")}</button>
 				<button type="button" className="btn secondary" onClick={() => c.setPage("reports")}>View job reports instead</button></div></div>
 	) : (<>
 		{!trackOn && (
@@ -8779,20 +9118,23 @@ function Billing(c: Ctx & { embedded?: boolean }) {
 			</div>
 		)}
 		<div className="ph-kpis">
-			<div className="card section-card"><div className="muted small">Billed today</div><div className="ph-kpi-value">₹{sum(dayStart())}</div></div>
-			<div className="card section-card"><div className="muted small">Collected today</div><div className="ph-kpi-value">₹{sum(dayStart(), (j) => Boolean(j.paid))}</div></div>
-			<div className="card section-card"><div className="muted small">Unpaid (all time)</div><div className="ph-kpi-value">₹{sum(0, (j) => !j.paid)}</div></div>
-			<div className="card section-card"><div className="muted small">Billed this month</div><div className="ph-kpi-value">₹{sum(monthStart)}</div></div>
+			<div className="card section-card"><div className="muted small">{t("billing.todaySales")}</div><div className="ph-kpi-value">₹{sum(dayStart())}</div></div>
+			<div className="card section-card"><div className="muted small">{t("billing.collectedToday")}</div><div className="ph-kpi-value">₹{sum(dayStart(), (j) => Boolean(j.paid))}</div></div>
+			<div className="card section-card"><div className="muted small">{t("billing.unpaidAllTime")}</div><div className="ph-kpi-value">₹{sum(0, (j) => !j.paid)}</div></div>
+			<div className="card section-card"><div className="muted small">{t("billing.billedThisMonth")}</div><div className="ph-kpi-value">₹{sum(monthStart)}</div></div>
 		</div>
 		<div className="toolbar ph-toolbar">
-			<input aria-label="Search bills" placeholder="Search token, request no. or job…" value={q} onChange={(e) => setQ(e.target.value)} />
+			<button type="button" className="btn small" onClick={() => { setWalkInTyping(false); setWalkInOpen(true); }}>+ {t("billing.walkInBill")}</button>
+			<button type="button" className="btn small secondary" onClick={() => { setWalkInTyping(true); setWalkInOpen(true); }}>+ {t("typing.short")}</button>
+			<button type="button" className="btn small secondary" title={t("templates.title")} style={{ display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => void openWebsiteUrl(WEBSITE_URL + "/templates?shop=1")}><FileTextIcon size={14} aria-hidden="true" />{t("templates.open")}</button>
+			<input aria-label="Search bills" placeholder={t("billing.searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} />
 			<select aria-label="Payment" value={payF} onChange={(e) => setPayF(e.target.value)}>
-				<option value="all">Paid + unpaid</option><option value="unpaid">Unpaid only</option><option value="paid">Paid only</option></select>
-			<button type="button" className="btn small secondary" disabled={!allBills.length} onClick={() => downloadText("printhub-billing.csv", jobsCsv(allBills, true))}>Export CSV</button>
+				<option value="all">{t("billing.paidPlusUnpaid")}</option><option value="unpaid">{t("common.unpaid")}</option><option value="paid">{t("common.paid")}</option></select>
+			<button type="button" className="btn small secondary" disabled={!allBills.length} onClick={() => downloadText("printhub-billing.csv", jobsCsv(allBills, true))}>{t("common.exportCsv")}</button>
 			{printedUnpaid.length > 0 && <button type="button" className="btn small bulk-paid-btn" onClick={() => bulkMarkPrintedPaid(c, printedUnpaid)}>Mark all printed paid ({printedUnpaid.length})</button>}
 		</div>
 		<div className="card section-card">
-			{allBills.length === 0 && <EmptyState title="No bills match" hint="Bills appear when priced print or service jobs are created." />}
+			{allBills.length === 0 && <EmptyState title={t("billing.noBillsMatch")} hint={t("billing.noBillsHint")} />}
 			{allBills.length > 0 && <div className="bill-cards">{bills.map((j) => (
 				<article className="bill-card" key={j.id}>
 					<div className="spread"><strong>{j.token}</strong>{payStatusBadge(j)}</div>
@@ -8842,6 +9184,60 @@ function Billing(c: Ctx & { embedded?: boolean }) {
 				</div>
 			</div>}
 		</Modal>
+		<Suspense fallback={null}>
+			<WalkInBillModal
+				open={walkInOpen}
+				initialTyping={walkInTyping}
+				settings={c.settings}
+				khataAccounts={c.khataAccounts}
+				khataEntries={c.khataEntries}
+				onAddKhataAccount={c.addKhataAccount}
+				onSave={handleSaveWalkInBill}
+				onClose={() => setWalkInOpen(false)}
+			/>
+		</Suspense>
+		{gstJob && (
+			<Suspense fallback={null}>
+				<GstInvoiceModal
+					job={gstJob}
+					settings={c.settings}
+					onClose={() => setGstJob(null)}
+					onSaveInvoice={(invoice: GstInvoiceRecord, nextCounters: Record<string, number>) => {
+						c.patch({
+							gst: {
+								...DEFAULT_GST_SETTINGS,
+								...(c.settings.gst ?? {}),
+								fyCounters: nextCounters,
+							},
+						});
+						void c.setJobs((prev) =>
+							prev.map((x) => (x.id === gstJob.id ? { ...x, gstInvoice: invoice, amount: invoice.grandTotal } : x)),
+						);
+						setGstJob({ ...gstJob, gstInvoice: invoice, amount: invoice.grandTotal });
+						c.flash(t("gst.invoiceIssued", { num: invoice.invoiceNumber }));
+					}}
+				/>
+			</Suspense>
+		)}
+		<Suspense fallback={null}>
+			<WhatsAppPromptModal
+				open={Boolean(waBillJob)}
+				title="Send bill on WhatsApp"
+				recipientName={waBillJob?.customerName || waBillJob?.khataAccountName}
+				initialPhone={waBillJob ? jobPhone(waBillJob) : ""}
+				message={waBillJob ? formatBillWhatsAppMessage(c.settings, waBillJob) : ""}
+				onSavePhone={(ph) => {
+					if (!waBillJob) return;
+					c.setJobs((prev) =>
+						prev.map((x) => (x.id === waBillJob.id ? { ...x, customerPhone: ph } : x)),
+					);
+				}}
+				onSent={() => {
+					if (waBillJob) c.flash(`Opened WhatsApp bill for ${waBillJob.token}`);
+				}}
+				onClose={() => setWaBillJob(null)}
+			/>
+		</Suspense>
 	</>);
 	const billingTabs = (
 			<div className="ph-subtabs ph-head-tabs" role="tablist" aria-label="Billing sections">
@@ -8852,7 +9248,7 @@ function Billing(c: Ctx & { embedded?: boolean }) {
 					className={"ph-subtab" + (billingTab === "bills" ? " on" : "")}
 					onClick={() => setBillingTab("bills")}
 				>
-					Bills &amp; payments
+					{t("billing.title")}
 				</button>
 				<button
 					type="button"
@@ -8861,7 +9257,7 @@ function Billing(c: Ctx & { embedded?: boolean }) {
 					className={"ph-subtab" + (billingTab === "khata" ? " on" : "")}
 					onClick={() => setBillingTab("khata")}
 				>
-					<span>Regulars / Khata</span>
+					<span>{t("billing.khataTab")}</span>
 					{khataDue > 0 && <span className="ph-subtab-badge">{fmtRupee(khataDue)}</span>}
 				</button>
 			</div>
@@ -8873,9 +9269,11 @@ function Billing(c: Ctx & { embedded?: boolean }) {
 				<Suspense fallback={<div className="card section-card muted small">Loading Regulars / Khata…</div>}>
 					<KhataPanel
 						shopName={c.settings.shopName}
+						settings={c.settings}
 						accounts={c.khataAccounts}
 						entries={c.khataEntries}
 						onAddAccount={c.addKhataAccount}
+						onUpdateAccountPhone={c.updateKhataAccountPhone}
 						onAddCharge={c.addKhataCharge}
 						onRecordPayment={c.recordKhataPayment}
 						onFlash={(m) => c.flash(m)}
@@ -8884,11 +9282,12 @@ function Billing(c: Ctx & { embedded?: boolean }) {
 			)}
 		</>
 	);
-	return c.embedded ? tabbedBody : <Head title="Billing" sub="Bills from print requests + services. Mark payment only on cash/UPI confirmation at counter — never on a screenshot alone." actions={billingTabs}>{tabbedBody}</Head>;
+	return c.embedded ? tabbedBody : <Head title={t("billing.title")} sub={t("billing.subtitle")} actions={billingTabs}>{tabbedBody}</Head>;
 }
 
 function Reports(c: Ctx & { embedded?: boolean }) {
-	const [reportsTab, setReportsTab] = useState<"overview" | "shift">("overview");
+	const { t } = useI18n();
+	const [reportsTab, setReportsTab] = useState<"overview" | "owner" | "shift">("overview");
 	const [days, setDays] = useState(7);
 	const from = days === 0 ? 0 : dayStart() - (days - 1) * 86400000;
 	const jobs = c.jobs.filter((j) => inRange(j, from));
@@ -8909,33 +9308,33 @@ function Reports(c: Ctx & { embedded?: boolean }) {
 	const body = (<>
 		<div className="toolbar ph-toolbar">
 			<select aria-label="Period" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-				<option value={1}>Today</option><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={0}>All time</option></select>
-			<button type="button" className="btn small secondary" disabled={!jobs.length} onClick={() => downloadText("printhub-report.csv", jobsCsv(jobs, c.settings.pricingEnabled))}>Export jobs CSV</button>
-			<button type="button" className="btn small secondary" onClick={() => c.setPage("billing")}>Billing</button>
+				<option value={1}>{t("common.today")}</option><option value={7}>{t("reports.last7")}</option><option value={30}>{t("reports.last30")}</option><option value={0}>{t("common.all")}</option></select>
+			<button type="button" className="btn small secondary" disabled={!jobs.length} onClick={() => downloadText("printhub-report.csv", jobsCsv(jobs, c.settings.pricingEnabled))}>{t("reports.exportJobsCsv")}</button>
+			<button type="button" className="btn small secondary" onClick={() => c.setPage("billing")}>{t("nav.billing")}</button>
 		</div>
 		<div className="ph-kpis">
-			<div className="card section-card"><div className="muted small">Jobs</div><div className="ph-kpi-value">{live.length}</div><div className="small muted">{live.filter((j) => j.kind === "print").length} print · {live.filter((j) => j.kind === "service").length} services</div></div>
-			<div className="card section-card"><div className="muted small">Printed pages</div><div className="ph-kpi-value">{pages}</div><div className="small muted">including copies</div></div>
-			<div className="card section-card"><div className="muted small">Collected</div><div className="ph-kpi-value">{jobs.filter((j) => j.status === "collected").length}</div><div className="small muted">{jobs.filter((j) => j.status === "failed").length} failed · {jobs.filter((j) => j.status === "cancelled").length} cancelled</div></div>
-			<div className="card section-card"><div className="muted small">{c.settings.pricingEnabled ? "Revenue" : "Pricing"}</div>
+			<div className="card section-card"><div className="muted small">{t("reports.jobs")}</div><div className="ph-kpi-value">{live.length}</div><div className="small muted">{live.filter((j) => j.kind === "print").length} {t("common.print")} · {t("reports.servicesCount", { n: live.filter((j) => j.kind === "service").length })}</div></div>
+			<div className="card section-card"><div className="muted small">{t("reports.printedPages")}</div><div className="ph-kpi-value">{pages}</div><div className="small muted">{t("reports.includingCopies")}</div></div>
+			<div className="card section-card"><div className="muted small">{t("reports.collected")}</div><div className="ph-kpi-value">{jobs.filter((j) => j.status === "collected").length}</div><div className="small muted">{t("reports.failedCancelled", { failed: jobs.filter((j) => j.status === "failed").length, cancelled: jobs.filter((j) => j.status === "cancelled").length })}</div></div>
+			<div className="card section-card"><div className="muted small">{c.settings.pricingEnabled ? t("reports.revenue") : t("settings.pricingUpiTitle")}</div>
 				<div className="ph-kpi-value">{c.settings.pricingEnabled ? `₹${billable.reduce((a, j) => a + j.amount, 0)}` : "OFF"}</div>
-				<div className="small muted">{c.settings.pricingEnabled ? `₹${billable.filter((j) => j.paid).reduce((a, j) => a + j.amount, 0)} collected` : "enable pricing for revenue"}</div></div>
+				<div className="small muted">{c.settings.pricingEnabled ? t("reports.collectedAmount", { amount: billable.filter((j) => j.paid).reduce((a, j) => a + j.amount, 0) }) : t("reports.enablePricingHint")}</div></div>
 		</div>
 		<div className="grid two" style={{ marginTop: 16, alignItems: "start" }}>
-			<div className="card section-card"><h2 className="card-title">Jobs per day</h2>
+			<div className="card section-card"><h2 className="card-title">{t("reports.dailyBreakdown")}</h2>
 				{daily.map((d) => <div className="ph-barrow" key={d.label}><span className="ph-barlabel">{d.label}</span>
 					<span className="ph-bartrack"><span className="ph-barfill" style={{ width: `${Math.round((d.count / maxDaily) * 100)}%` }} /></span>
 					<strong>{d.count}</strong>{c.settings.pricingEnabled && <span className="muted small">₹{d.amount}</span>}</div>)}
-				{c.jobs.length === 0 && <p className="muted">No jobs yet — reports fill in as you print.</p>}
+				{c.jobs.length === 0 && <p className="muted">{t("reports.noJobsYet")}</p>}
 			</div>
-			<div className="card section-card"><h2 className="card-title">By status</h2>
+			<div className="card section-card"><h2 className="card-title">{t("reports.byStatus")}</h2>
 				{[...new Set((Object.keys(STATUS) as JobStatus[]).map((k) => STATUS[k].label))].map((label) => {
 					const keys = (Object.keys(STATUS) as JobStatus[]).filter((k) => STATUS[k].label === label);
 					return <div className="spread" key={label} style={{ padding: "6px 0" }}>
-					<span className={"pill " + STATUS[keys[0]].cls}>{label}</span><strong>{jobs.filter((j) => keys.includes(j.status)).length}</strong></div>;
+					<span className={"pill " + STATUS[keys[0]].cls}>{t((keys[0] === "received" || keys[0] === "approved" ? "status.new" : keys[0] === "cancelled" ? "status.rejected" : "status." + keys[0]) as Parameters<typeof t>[0])}</span><strong>{jobs.filter((j) => keys.includes(j.status)).length}</strong></div>;
 				})}
-				<h2 className="card-title" style={{ marginTop: 18 }}>Services</h2>
-				{byService.length === 0 && <p className="muted small">No service jobs in this period.</p>}
+				<h2 className="card-title" style={{ marginTop: 18 }}>{t("reports.topServices")}</h2>
+				{byService.length === 0 && <p className="muted small">{t("reports.noServiceJobs")}</p>}
 				{byService.map((x) => <div className="spread" key={x.name} style={{ padding: "6px 0" }}>
 					<span>{x.name} <span className="muted small">{x.count} jobs · qty {x.qty}</span></span>
 					{c.settings.pricingEnabled && <strong>₹{x.amount}</strong>}</div>)}
@@ -8978,14 +9377,14 @@ function Reports(c: Ctx & { embedded?: boolean }) {
 				<div className="card section-card" style={{ marginTop: 16 }}>
 					<div className="spread" style={{ marginBottom: 10, gap: 8, flexWrap: "wrap" }}>
 						<div>
-							<h2 className="card-title">By worker</h2>
+							<h2 className="card-title">{t("reports.byWorker")}</h2>
 							<p className="muted small" style={{ marginTop: 2 }}>
-								Combined breakdown across all counters and mobile links.
+								{t("reports.byWorkerDesc")}
 							</p>
 						</div>
 					</div>
 					{rows.length === 0 ? (
-						<p className="muted small">No jobs recorded in this period.</p>
+						<p className="muted small">{t("reports.noJobsPeriod")}</p>
 					) : (
 						<div className="table-scroll">
 							<table className="worker-report-table">
@@ -9041,7 +9440,16 @@ function Reports(c: Ctx & { embedded?: boolean }) {
 					className={"ph-subtab" + (reportsTab === "overview" ? " on" : "")}
 					onClick={() => setReportsTab("overview")}
 				>
-					Overview
+					{t("reports.overview")}
+				</button>
+				<button
+					type="button"
+					role="tab"
+					aria-selected={reportsTab === "owner"}
+					className={"ph-subtab" + (reportsTab === "owner" ? " on" : "")}
+					onClick={() => setReportsTab("owner")}
+				>
+					{t("reports.ownerReports")}
 				</button>
 				<button
 					type="button"
@@ -9050,14 +9458,18 @@ function Reports(c: Ctx & { embedded?: boolean }) {
 					className={"ph-subtab" + (reportsTab === "shift" ? " on" : "")}
 					onClick={() => setReportsTab("shift")}
 				>
-					Shift closing
+					{t("reports.shiftClosing")}
 				</button>
 			</div>
 	);
 	const tabbedBody = (
 		<>
 			{c.embedded && reportsTabs}
-			{reportsTab === "overview" ? body : (
+			{reportsTab === "overview" ? body : reportsTab === "owner" ? (
+				<Suspense fallback={<div className="card section-card muted small">{t("common.loading")}</div>}>
+					<OwnerReportsPanel jobs={c.jobs} settings={c.settings} />
+				</Suspense>
+			) : (
 				<Suspense fallback={<div className="card section-card muted small">Loading Shift closing…</div>}>
 					<ShiftClosingPanel
 						settings={c.settings}
@@ -9070,7 +9482,7 @@ function Reports(c: Ctx & { embedded?: boolean }) {
 			)}
 		</>
 	);
-	return c.embedded ? tabbedBody : <Head title="Reports" sub="Local reports from this computer only — nothing is uploaded." actions={reportsTabs}>{tabbedBody}</Head>;
+	return c.embedded ? tabbedBody : <Head title={t("reports.title")} sub={t("reports.subtitle")} actions={reportsTabs}>{tabbedBody}</Head>;
 }
 
 /** Ink saver pill + Compare button shown under the file name on a Print request. */
@@ -9170,6 +9582,7 @@ function InkCompareView({ c, doc }: { c: Ctx; doc: DocItem }) {
 }
 
 function InkPage({ c }: { c: Ctx }) {
+	const { t } = useI18n();
 	const pdfs = c.docs.filter((d) => d.mime === "application/pdf" || /\.pdf$/i.test(d.name));
 	const [sel, setSel] = useState("");
 	const focusDocId = c.inkFocus?.docId;
@@ -9180,8 +9593,8 @@ function InkPage({ c }: { c: Ctx }) {
 	const doc = pdfs.find((d) => d.id === sel) ?? pdfs[0];
 	const info = doc ? inkSaverInfo(doc) : null;
 	return (
-		<Head title="Ink saver" sub="Optional. Compare original vs optimized before printing. Estimates only — verify on your printer.">
-			{pdfs.length === 0 && <EmptyState title="No PDF yet" hint="Add a PDF under Files or receive one on Print requests first." />}
+		<Head title={t("ink.title")} sub={t("ink.subtitle")}>
+			{pdfs.length === 0 && <EmptyState title={t("files.emptyTitle")} hint={t("ink.selectDoc")} />}
 			{pdfs.length > 0 && (
 				<div className="field" style={{ maxWidth: 480 }}>
 					<label htmlFor="ink-document">Document</label>
@@ -9336,24 +9749,26 @@ function StEditActions({
 	onSave: () => void;
 	onCancel: () => void;
 }) {
+	const { t } = useI18n();
 	return editing ? (
 		<div className="st-edit-actions">
 			<button type="button" className="btn small secondary" onClick={onCancel}>
-				Cancel
+				{t("common.cancel")}
 			</button>
 			<button type="button" className="btn small" onClick={onSave}>
-				Save
+				{t("common.save")}
 			</button>
 		</div>
 	) : (
-		<button type="button" className="btn small secondary st-edit-btn" aria-label={"Edit " + label} onClick={onEdit}>
+		<button type="button" className="btn small secondary st-edit-btn" aria-label={t("common.edit") + " " + label} onClick={onEdit}>
 			<PencilIcon />
-			<span>Edit</span>
+			<span>{t("common.edit")}</span>
 		</button>
 	);
 }
 
 function SettingsPage(c: Ctx) {
+	const { t } = useI18n();
 	const s = c.settings;
 	const [tab, setTab] = useState<SettingsTab>("shop");
 	const [queuePreviewOpen, setQueuePreviewOpen] = useState(false);
@@ -9486,28 +9901,37 @@ function SettingsPage(c: Ctx) {
 
 	return (
 		<Head
-			title="Settings"
-			sub="Manage your shop identity, printing defaults, billing, backups, and account."
+			title={t("settings.title")}
+			sub={t("settings.subtitle")}
 		>
 			<div className="st-wrap">
 				<div className="st-tabs" role="tablist" aria-label="Settings sections">
-					{SETTINGS_TABS.map((t, i) => (
+					{SETTINGS_TABS.map((st, i) => {
+						const tabKey =
+							st.id === "shop" ? "settings.tabShop"
+							: st.id === "staff" ? "settings.tabStaff"
+							: st.id === "printing" ? "settings.tabPrinting"
+							: st.id === "billing" ? "settings.tabBilling"
+							: st.id === "backup" ? "settings.tabBackup"
+							: "settings.tabAccount";
+						return (
 						<button
-							key={t.id}
-							id={"st-tab-" + t.id}
+							key={st.id}
+							id={"st-tab-" + st.id}
 							type="button"
 							role="tab"
-							aria-selected={tab === t.id}
+							aria-selected={tab === st.id}
 							aria-controls="st-panel"
-							tabIndex={tab === t.id ? 0 : -1}
-							className={"st-tab" + (tab === t.id ? " on" : "")}
-							onClick={() => setTab(t.id)}
+							tabIndex={tab === st.id ? 0 : -1}
+							className={"st-tab" + (tab === st.id ? " on" : "")}
+							onClick={() => setTab(st.id)}
 							onKeyDown={(e) => onTabKey(e, i)}
 						>
-							{t.icon}
-							<span>{t.label}</span>
+							{st.icon}
+							<span>{t(tabKey)}</span>
 						</button>
-					))}
+						);
+					})}
 				</div>
 
 				<div
@@ -9519,8 +9943,8 @@ function SettingsPage(c: Ctx) {
 					{tab === "shop" && (
 						<>
 							<StCard
-								title="Shop identity"
-								desc="How your shop appears on the customer QR card and receipts."
+								title={t("settings.shopDetails")}
+								desc={t("settings.shopDetailsDesc")}
 								head={
 									<StEditActions
 										editing={wsEdit}
@@ -9552,16 +9976,16 @@ function SettingsPage(c: Ctx) {
 										</div>
 									)}
 									<div className="st-logo-text">
-										<p className="st-field-label">Shop logo (QR card)</p>
+										<p className="st-field-label">{t("settings.shopLogo")}</p>
 										<p className="st-hint">
 											{s.shopLogoDataUrl
-												? "Shown on your customer QR standee."
-												: "No logo yet — initials from your shop name appear on the QR standee."}
+												? t("settings.logoShown")
+												: t("settings.logoEmpty")}
 										</p>
 									</div>
 									<div className="st-logo-actions">
 										<label className="btn small secondary">
-											{s.shopLogoDataUrl ? "Change logo" : "Upload logo"}
+											{s.shopLogoDataUrl ? t("settings.changeLogo") : t("settings.uploadLogo")}
 											<input
 												type="file"
 												hidden
@@ -9594,30 +10018,30 @@ function SettingsPage(c: Ctx) {
 								</div>
 								<div className={"st-fields" + (wsEdit ? " st-fields--editing" : "")}>
 									<SettingsRow
-										label="Shop / workspace name"
+										label={t("settings.shopName")}
 										value={s.shopName}
 										editing={wsEdit}
 										draft={wsDraft.shopName}
 										onDraft={(v) => patchWs({ shopName: v })}
 									/>
 									<SettingsRow
-										label="Computer name"
+										label={t("setup.pcName")}
 										value={s.deviceName}
 										editing={wsEdit}
 										draft={wsDraft.deviceName}
 										onDraft={(v) => patchWs({ deviceName: v })}
 									/>
 									<SettingsRow
-										label="Owner"
+										label={t("settings.ownerName")}
 										value={s.ownerName}
 										editing={wsEdit}
 										draft={wsDraft.ownerName}
 										onDraft={(v) => patchWs({ ownerName: v })}
 									/>
 									<SettingsRow
-										label="Mobile"
+										label={t("settings.phone")}
 										value={s.phone}
-										placeholder="Add mobile"
+										placeholder={t("settings.addMobile")}
 										editing={wsEdit}
 										draft={wsDraft.phone}
 										onDraft={(v) => patchWs({ phone: v })}
@@ -9634,9 +10058,9 @@ function SettingsPage(c: Ctx) {
 									</div>
 									<div className="st-span-2">
 										<SettingsRow
-											label="Address"
+											label={t("settings.address")}
 											value={s.address}
-											placeholder="Add address"
+											placeholder={t("settings.addAddress")}
 											editing={wsEdit}
 											draft={wsDraft.address}
 											onDraft={(v) => patchWs({ address: v })}
@@ -9645,29 +10069,36 @@ function SettingsPage(c: Ctx) {
 								</div>
 							</StCard>
 							<StCard
-								title="Workspace & appearance"
-								desc="Choose how Print Hub looks and which tools appear in the sidebar."
+								title={t("settings.appearance")}
+								desc={t("settings.appearanceDesc")}
 							>
 								<div className="st-rows">
+									<div className="st-row">
+										<div className="st-row-copy">
+											<div className="st-row-title">{t("lang.label")}</div>
+											<div className="st-row-hint">{t("lang.customerHint")}</div>
+										</div>
+										<LanguagePicker variant="settings" onChange={(code) => c.patch({ language: code })} />
+									</div>
 									<SettingToggle
-										title="Shop services & billing"
-										hint="Adds the Services page (prices, upload-page highlights, walk-in jobs) to the sidebar."
-										label="Shop services & billing"
+										title={t("settings.shopMode")}
+										hint={t("settings.shopModeDesc")}
+										label={t("settings.shopMode")}
 										on={s.shopMode}
 										onChange={(v) => c.patch({ shopMode: v })}
 									/>
 									<SettingToggle
-										title="Dark mode"
-										hint="Use a darker, low-glare theme across the app."
-										label="Dark mode"
+										title={t("settings.darkMode")}
+										hint={t("settings.darkModeDesc")}
+										label={t("settings.darkMode")}
 										on={s.darkMode}
 										onChange={(v) => c.patch({ darkMode: v })}
 									/>
 									<div className="st-row st-policy-row">
 										<div className="st-row-copy">
-											<div className="st-row-title">Auto-delete printed files</div>
+											<div className="st-row-title">{t("settings.autoDelete")}</div>
 											<div className="st-row-hint">
-												Automatically removes completed customer files from this PC while keeping billing records. Shows a privacy badge on your customer QR page.
+												{t("settings.autoDeleteHint")}
 											</div>
 										</div>
 										<div className="st-policy-seg" role="radiogroup" aria-label="Auto-delete printed files">
@@ -9737,8 +10168,8 @@ function SettingsPage(c: Ctx) {
 								/>
 							</Suspense>
 							<StCard
-								title="Token queue display"
-								desc="The counter pickup board customers watch for their token. Customize what it shows."
+								title={t("settings.tokenQueue")}
+								desc={t("settings.tokenQueueDesc")}
 								className="qd-settings"
 							>
 								{(() => {
@@ -9748,23 +10179,21 @@ function SettingsPage(c: Ctx) {
 									return (
 										<div className="st-rows">
 											<SettingToggle
-												title="Enable queue display"
-												hint="Shows the Queue display button in Print requests and the /queue board on TVs and tablets."
+												title={t("settings.enableQueue")}
+												hint={t("settings.enableQueueHint")}
 												label="Enable queue display"
 												on={qd.enabled}
 												onChange={(v) => setQd({ enabled: v })}
 											/>
 											<div className="st-row st-policy-row qd-theme-row">
 												<div className="st-row-copy">
-													<div className="st-row-title">Board theme</div>
-													<div className="st-row-hint">Match your app theme, or keep the board always light or dark.</div>
+													<div className="st-row-title">{t("settings.boardTheme")}</div>
+													<div className="st-row-hint">{t("settings.boardThemeHint")}</div>
 												</div>
 												<div className="st-policy-seg" role="radiogroup" aria-label="Board theme">
 													{(
 														[
-															{ id: "match", label: "Match app" },
-															{ id: "light", label: "Light" },
-															{ id: "dark", label: "Dark" },
+															{ id: "match", label: t("settings.themeMatch") }, { id: "light", label: t("settings.themeLight") }, { id: "dark", label: t("settings.themeDark") },
 														] as const
 													).map((opt) => (
 														<button
@@ -9781,21 +10210,21 @@ function SettingsPage(c: Ctx) {
 												</div>
 											</div>
 											<SettingToggle
-												title="Show customer first name"
+												title={t("settings.showCustomerName")}
 												hint="Turn off to show only token numbers like PB-8221"
 												label="Show customer first name"
 												on={qd.showCustomerName}
 												onChange={(v) => setQd({ showCustomerName: v })}
 											/>
 											<SettingToggle
-												title="Show waiting queue"
+												title={t("settings.showWaitingList")}
 												hint="Display upcoming tokens waiting to print"
 												label="Show waiting queue"
 												on={qd.showWaitingList}
 												onChange={(v) => setQd({ showWaitingList: v })}
 											/>
 											<div className="st-row qd-footer-row">
-												<label className="st-row-title" htmlFor="qdFooterMsg">Counter footer message</label>
+												<label className="st-row-title" htmlFor="qdFooterMsg">{t("settings.footerMsg")}</label>
 												<input
 													id="qdFooterMsg"
 													className="qd-footer-input"
@@ -9816,14 +10245,19 @@ function SettingsPage(c: Ctx) {
 														<rect x="2" y="3" width="20" height="14" rx="2" />
 														<path d="M8 21h8" />
 														<path d="M12 17v4" />
-													</svg>
-													Preview board
-												</button>
+													</svg>{t("common.preview")}</button>
 											</div>
 										</div>
 									);
 								})()}
 							</StCard>
+							<Suspense fallback={<div className="muted" style={{ padding: 8 }}>{t("common.loading")}</div>}>
+								<PublicShopPageSettings
+									settings={s}
+									signedIn={!c.isOfflineDemo}
+									onNotify={(m, tone) => (tone === "err" ? c.fail(m) : c.flash(m))}
+								/>
+							</Suspense>
 							{queuePreviewOpen && (
 								<Suspense fallback={null}>
 									<QueueDisplayModal
@@ -9859,13 +10293,13 @@ function SettingsPage(c: Ctx) {
 					{tab === "printing" && (
 						<>
 							<StCard
-								title="Printing defaults"
-								desc="Applies to every document unless you override it."
+								title={t("settings.printingDefaults")}
+								desc={t("settings.printingDefaultsDesc")}
 								className="settings-printing"
 							>
 								<div className="st-field">
 									<span className="st-field-label">
-										Ink Saver (default for all documents)
+										{t("settings.inkDefaultLabel")}
 									</span>
 									<div
 										className="ink-default-grid"
@@ -9875,9 +10309,7 @@ function SettingsPage(c: Ctx) {
 										{[
 											{
 												id: "standard" as InkMode,
-												label: "Normal",
-												badge: "Default",
-												desc: "Prints the exact original PDF with no changes. Safest choice when you want zero automatic ink reduction.",
+												label: t("settings.inkNormal"), badge: t("settings.inkDefaultBadge"), desc: t("settings.inkNormalDesc"),
 											},
 											{
 												id: "smart" as InkMode,
@@ -9933,13 +10365,13 @@ function SettingsPage(c: Ctx) {
 										})}
 									</div>
 									<p className="st-hint">
-										You can still switch this for any single document before printing. Your original file is never changed.
+										{t("settings.inkFooterNote")}
 									</p>
 								</div>
 							</StCard>
 							<StCard
-								title="Incoming files & QR"
-								desc="Control how long customer files are kept and how they reach you."
+								title={t("settings.incomingFiles")}
+								desc={t("settings.incomingFilesDesc")}
 								head={
 									<StEditActions
 										editing={tunnelEdit}
@@ -9975,7 +10407,7 @@ function SettingsPage(c: Ctx) {
 							>
 								<div className="st-two">
 									<div className="st-field">
-										<label htmlFor="st-retention">Auto-delete files after (days)</label>
+										<label htmlFor="st-retention">{t("settings.autoDeleteDays")}</label>
 										<input
 											id="st-retention"
 											className="ui-input"
@@ -9987,10 +10419,10 @@ function SettingsPage(c: Ctx) {
 											onBlur={commitRetention}
 											onKeyDown={blurOnEnter}
 										/>
-										<p className="st-hint">0 keeps files until you delete them.</p>
+										<p className="st-hint">{t("settings.autoDeleteDaysHint")}</p>
 									</div>
 									<div className="st-field">
-										<label htmlFor="st-maxupload">Max upload size (MB)</label>
+										<label htmlFor="st-maxupload">{t("settings.maxUploadMb")}</label>
 										<input
 											id="st-maxupload"
 											className="ui-input"
@@ -10003,14 +10435,14 @@ function SettingsPage(c: Ctx) {
 											onBlur={commitMaxUpload}
 											onKeyDown={blurOnEnter}
 										/>
-										<p className="st-hint">Between 1 and 500 MB per file.</p>
+										<p className="st-hint">{t("settings.maxUploadHint")}</p>
 									</div>
 								</div>
 								<div className="st-divider" />
-								<h3 className="st-sub">Public QR tunnel</h3>
+								<h3 className="st-sub">{t("settings.publicTunnel")}</h3>
 								<div className={"st-fields" + (tunnelEdit ? " st-fields--editing" : "")}>
 									<SettingsRow
-										label="QR server port"
+										label={t("settings.qrServerPort")}
 										type="number"
 										value={s.serverPort}
 										editing={tunnelEdit}
@@ -10018,7 +10450,7 @@ function SettingsPage(c: Ctx) {
 										onDraft={setPortDraft}
 									/>
 									<SettingsRow
-										label="Public hostname"
+										label={t("settings.publicHostname")}
 										value={s.publicHostname}
 										placeholder="andheri.example.com"
 										editing={tunnelEdit}
@@ -10027,9 +10459,9 @@ function SettingsPage(c: Ctx) {
 									/>
 									<div className="st-span-2">
 										<SettingsRow
-											label="Cloudflare tunnel token"
+											label={t("settings.tunnelToken")}
 											value={s.tunnelToken}
-											placeholder="Paste tunnel token"
+											placeholder={t("settings.tunnelTokenPh")}
 											editing={tunnelEdit}
 											draft={tokenDraft}
 											onDraft={setTokenDraft}
@@ -10057,15 +10489,15 @@ function SettingsPage(c: Ctx) {
 						</>
 					)}
 
-					{tab === "billing" && (
+					{tab === "billing" && (<>
 						<StCard
-							title="Pricing & UPI"
-							desc="Optional. Pricing is off by default and only used for receipts and UPI."
+							title={t("settings.pricingUpiTitle")}
+							desc={t("settings.pricingUpiDesc")}
 						>
 							<div className="st-rows">
 								{s.shopMode ? (
 									<SettingToggle
-										title="Enable pricing (₹)"
+										title={t("settings.enablePricing")}
 										hint="Adds prices to services, bills and receipts."
 										label="Pricing"
 										on={s.pricingEnabled}
@@ -10073,20 +10505,20 @@ function SettingsPage(c: Ctx) {
 									/>
 								) : (
 									<div className="st-notice">
-										Pricing is part of Printing shop mode.{" "}
+										{t("settings.pricingNeedsShopMode")}{" "}
 										<button
 											type="button"
 											className="linkish"
 											onClick={() => setTab("shop")}
 										>
-											Turn on shop mode
+											{t("settings.turnOnShopMode")}
 										</button>{" "}
-										to enable pricing (₹).
+										{t("settings.toEnablePricing")}
 									</div>
 								)}
 								{s.shopMode && s.pricingEnabled && (
 									<SettingToggle
-										title="Track Cash / UPI payments"
+										title={t("settings.trackPayments")}
 										label="Track Cash / UPI payments"
 										hint="Show Cash/UPI buttons and paid status on Print requests and Billing. Turn off if you only want to print without tracking payments."
 										on={s.paymentTrackingEnabled !== false}
@@ -10097,7 +10529,7 @@ function SettingsPage(c: Ctx) {
 								)}
 								{s.shopMode && s.pricingEnabled && s.paymentTrackingEnabled !== false && (
 									<SettingToggle
-										title="Auto-paid on print"
+										title={t("settings.autoPaid")}
 										label="Auto-paid on print"
 										hint="Rush hour: when a request finishes printing (Fast print or the Print dialog), its bill is marked Paid (Cash) and the customer phone is updated. You can still Undo or switch to UPI on Print requests or Billing."
 										on={Boolean(s.autoMarkPaidOnPrint)}
@@ -10108,7 +10540,7 @@ function SettingsPage(c: Ctx) {
 									<UpiSetup settings={s} patch={c.patch} flash={c.flash} />
 								</Suspense>
 								<SettingToggle
-									title="UPI pay on customer phone"
+									title={t("settings.upiPhonePay")}
 									label="UPI pay on customer phone"
 									hint="After a customer sends a file, their phone shows Pay with UPI and opens GPay, PhonePe, Paytm or another UPI app. If pricing is on, the exact bill amount is filled in. If pricing or shop mode is off, the UPI app opens to your shop UPI ID and the customer types the amount you tell them. Only needs a valid shop UPI ID."
 									on={Boolean(s.upiCollectEnabled)}
@@ -10132,7 +10564,7 @@ function SettingsPage(c: Ctx) {
 									credit arrives.
 								</p>
 								<div className="st-field">
-									<label htmlFor="receipt-footer">Receipt footer</label>
+									<label htmlFor="receipt-footer">{t("settings.receiptFooter")}</label>
 									<input
 										id="receipt-footer"
 										className="ui-input"
@@ -10142,7 +10574,19 @@ function SettingsPage(c: Ctx) {
 								</div>
 							</div>
 						</StCard>
-					)}
+						<Suspense fallback={<div className="muted" style={{ padding: 8 }}>{t("common.loading")}</div>}>
+							<TypingSettingsCard settings={s} patch={c.patch} />
+						</Suspense>
+						<Suspense fallback={<div className="muted" style={{ padding: 8 }}>{t("common.loading")}</div>}>
+							<GstSettingsCard settings={s} onChange={(gst) => c.patch({ gst })} />
+						</Suspense>
+						<Suspense fallback={<div className="muted" style={{ padding: 8 }}>Loading WhatsApp templates…</div>}>
+							<WhatsAppTemplatesCard settings={s} patch={c.patch} flash={c.flash} />
+						</Suspense>
+						<Suspense fallback={<div className="muted" style={{ padding: 8 }}>{t("common.loading")}</div>}>
+							<PickupReminderSettingsCard settings={s} patch={c.patch} />
+						</Suspense>
+					</>)}
 
 					{tab === "backup" && (
 						<>
@@ -10156,7 +10600,7 @@ function SettingsPage(c: Ctx) {
 								<ReliabilityCard flash={c.flash} />
 							</Suspense>
 							<StCard
-								title="Manual backup"
+								title={t("settings.manualBackup")}
 								desc={
 									c.docs.length +
 									" file(s) · " +
@@ -10167,12 +10611,9 @@ function SettingsPage(c: Ctx) {
 								}
 							>
 								<div className="st-btn-row">
-									<button type="button" className="btn secondary" onClick={exportBackup}>
-										Export backup
-									</button>
+									<button type="button" className="btn secondary" onClick={exportBackup}>{t("settings.exportBackup")}</button>
 									<label className="btn secondary" style={{ cursor: "pointer" }}>
-										Import backup
-										<input
+										{t("settings.importBackup")}<input
 											type="file"
 											accept=".json,application/json"
 											hidden
@@ -10181,29 +10622,24 @@ function SettingsPage(c: Ctx) {
 									</label>
 								</div>
 								<p className="st-footnote st-footnote--flat">
-									Help: customers scan the QR → the file arrives in Print requests →
-									review → print → mark ready → collect. Ambiguous jobs are never
-									auto-reprinted. Works offline after first login.
-								</p>
+									{t("settings.helpLine")}</p>
 							</StCard>
 						</>
 					)}
 
 					{tab === "account" && (
 						<>
-							<StCard title="Account">
+							<StCard title={t("settings.accountTitle")}>
 								<div className="st-account-row">
 									<div className="st-account-text">
-										<p className="st-account-label">{c.isOfflineDemo ? "Session" : "Signed in as"}</p>
-										<p className="st-account-value">{c.isOfflineDemo ? "Offline demo" : c.email || "local test mode"}</p>
+										<p className="st-account-label">{t("settings.session")}</p>
+										<p className="st-account-value">{c.isOfflineDemo ? t("nav.offlineDemo") : c.email || t("nav.offlineDemo")}</p>
 										<p className="st-hint">
-											Works offline after first login; the server holds your account
-											and linked devices only.
-										</p>
+											{t("settings.sessionDesc")}</p>
 									</div>
 									<div className="st-btn-row">
 										<button type="button" className="btn secondary" onClick={c.isOfflineDemo ? c.exitOfflineDemo : c.onSignOut}>
-											{c.isOfflineDemo ? "Sign in / Create free account" : c.email ? "Switch account" : "Sign in"}
+											{c.isOfflineDemo ? t("settings.signInCreate") : t("auth.signIn")}
 										</button>
 										{c.email && !c.isOfflineDemo && (
 											<button type="button" className="btn secondary" onClick={c.onSignOut}>
@@ -10213,10 +10649,10 @@ function SettingsPage(c: Ctx) {
 									</div>
 								</div>
 							</StCard>
-							<StCard title="About Print Hub">
+							<StCard title={t("settings.aboutTitle")}>
 								<p className="st-about-line">
-									<strong>PrintHub v{__APP_VERSION__}</strong> — free, lightweight, local-first.
-									Documents and jobs stay on this computer.
+									<strong>PrintHub v{__APP_VERSION__}</strong> — {t("settings.aboutTagline")}
+									{t("auth.stayOnDevice")}
 								</p>
 								{c.appConfig.transparency_note && (
 									<p className="st-hint">{c.appConfig.transparency_note}</p>
@@ -10227,8 +10663,30 @@ function SettingsPage(c: Ctx) {
 										className="btn secondary"
 										onClick={() => c.setPage("portal")}
 									>
-										Open feature checklist
+										{t("settings.featureChecklist")}
 									</button>
+								</div>
+								<div className="st-btn-row st-help-links">
+									<a
+										href={WEBSITE_URL + "/help"}
+										className="btn secondary"
+										onClick={(e) => {
+											e.preventDefault();
+											void openWebsiteUrl(WEBSITE_URL + "/help");
+										}}
+									>
+										{t("links.helpCenter")}
+									</a>
+									<a
+										href={whatsNewUrl(__APP_VERSION__)}
+										className="btn secondary"
+										onClick={(e) => {
+											e.preventDefault();
+											void openWebsiteUrl(whatsNewUrl(__APP_VERSION__));
+										}}
+									>
+										{t("links.whatsNew")}
+									</a>
 								</div>
 							</StCard>
 							{!c.isOfflineDemo && (
@@ -10261,6 +10719,19 @@ function SettingsPage(c: Ctx) {
 								</div>
 							</StCard>
 							)}
+							<Suspense fallback={<div className="muted" style={{ padding: 8 }}>{t("common.loading")}</div>}>
+								<ReferralCard
+									signedIn={!c.isOfflineDemo}
+									onNotify={(m, tone) => (tone === "err" ? c.fail(m) : c.flash(m))}
+								/>
+							</Suspense>
+							{/* Non-work area: compact ad card, renders nothing (zero height) while ads are off. */}
+							<AdSlot
+								slot="desktop_about_card"
+								config={c.appConfig}
+								preview={Boolean(c.settings.previewAds)}
+								className="st-about-ad"
+							/>
 						</>
 					)}
 				</div>

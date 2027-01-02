@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useI18n } from "../i18n";
 import {
 	getKeepInTray,
 	getLaunchOnStartup,
@@ -62,6 +63,7 @@ function Row({
 
 /** Settings → Backup & Updates: all-day counter reliability controls. */
 export function ReliabilityCard({ flash }: { flash: (m: string) => void }) {
+	const { t } = useI18n();
 	const [keepInTray, setKeep] = useState(true);
 	const [launch, setLaunch] = useState(false);
 	const [watchdog, setWatchdog] = useState(true);
@@ -149,38 +151,32 @@ export function ReliabilityCard({ flash }: { flash: (m: string) => void }) {
 
 	return (
 		<section className="card settings-card settings-reliability" aria-labelledby="reliability-title">
-			<h2 className="card-title" id="reliability-title">Reliability &amp; Restart</h2>
+			<h2 className="card-title" id="reliability-title">{t("settings.reliabilityTitle")}</h2>
 			{!inTauri && (
 				<p className="small muted reliability-browser-note">
-					Preview only: these options take effect in the installed PrintHub desktop app.
+					{t("settings.reliabilityPreview")}
 				</p>
 			)}
 			<p className="small muted">
-				Keep PrintHub running all day at the counter. Your Customer QR link never
-				changes when the app restarts — phones reconnect automatically.
-			</p>
+				{t("settings.reliabilityDesc")}</p>
 			<div className="reliability-rows">
 				<Row
-					title="Keep running in tray when closed"
-					hint={
-						trayOk
-							? "Clicking X hides the window but keeps the Customer QR online. Reopen PrintHub from the tray / menu-bar icon."
-							: "The tray icon is not available on this computer, so closing the window quits PrintHub."
-					}
-					on={keepInTray && trayOk}
+					title={t("settings.keepInTray")}
+					hint={t("settings.keepInTrayHint")}
+					on={keepInTray}
 					disabled={busy || !trayOk}
 					onChange={onKeep}
 				/>
 				<Row
-					title="Launch PrintHub on startup"
-					hint="Open PrintHub automatically when this computer starts and you log in."
+					title={t("settings.launchStartup")}
+					hint={t("settings.launchStartupHint")}
 					on={launch}
 					disabled={busy}
 					onChange={onLaunch}
 				/>
 				<Row
-					title="Auto-recover if app freezes"
-					hint="If the screen stops responding for about a minute, PrintHub reloads it; if it is still frozen, it restarts itself."
+					title={t("settings.autoRecover")}
+					hint={t("settings.autoRecoverHint")}
 					on={watchdog}
 					disabled={busy}
 					onChange={onWatchdog}
@@ -193,13 +189,11 @@ export function ReliabilityCard({ flash }: { flash: (m: string) => void }) {
 					disabled={restarting}
 					onClick={onRestart}
 				>
-					{restarting ? "Restarting…" : "Restart PrintHub"}
+					{restarting ? t("common.loading") : t("settings.restartApp")}
 				</button>
 			</div>
 			<p className="small muted" style={{ marginTop: 8 }}>
-				Use Restart PrintHub if the app feels stuck. It stops the QR bridge cleanly
-				and starts again with the same QR.
-			</p>
+				{t("settings.restartAppHint")}</p>
 		</section>
 	);
 }

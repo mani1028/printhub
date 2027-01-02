@@ -1,3 +1,4 @@
+import { useI18n } from "../i18n";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Check, Copy, Link2, Plus, Radio, RefreshCw, Server, Settings2 } from "lucide-react";
 import {
@@ -60,6 +61,7 @@ export function ShopHubCard({
 	createPairing: () => Promise<PairingLike>;
 	renderPairing: (pair: never, onClose: () => void) => ReactNode;
 }) {
+	const { t } = useI18n();
 	const role: ShopRole =
 		settings.shopRole === "station" || settings.shopRole === "standalone"
 			? settings.shopRole
@@ -325,9 +327,9 @@ export function ShopHubCard({
 			<section className="card section-card shop-computers-card">
 				<div className="shop-computers-head">
 					<div className="shop-computers-title">
-						<h2 className="card-title">Shop computers</h2>
+						<h2 className="card-title">{t("devices.shopComputers")}</h2>
 						<p className="small muted devices-lead">
-							Link extra counter computers to share one print queue and billing.
+							{t("devices.shopComputersDesc")}
 						</p>
 					</div>
 				</div>
@@ -351,7 +353,7 @@ export function ShopHubCard({
 		<section className="card section-card shop-computers-card">
 			<div className="shop-computers-head">
 				<div className="shop-computers-title">
-					<h2 className="card-title">Shop computers</h2>
+					<h2 className="card-title">{t("devices.shopComputers")}</h2>
 					<p className="small muted devices-lead">
 						{isSolo
 							? "Using PrintHub on 1 computer? Everything already works here. Add another PC anytime if your shop grows."

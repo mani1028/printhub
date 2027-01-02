@@ -5,6 +5,7 @@ import type {
 	Settings,
 	StaffMember,
 } from "./types";
+import { isLanguageCode, LANGUAGE_STORAGE_KEY, readStoredLanguage, setAppLanguage } from "../i18n";
 import {
 	KHATA_ACCOUNTS_KEY,
 	KHATA_ENTRIES_KEY,
@@ -274,6 +275,11 @@ export function mergeRestoredSettings(
 		});
 	} else {
 		next.staff = current.staff;
+	}
+	if (isLanguageCode(restored.language)) {
+		next.language = restored.language;
+		try { localStorage.setItem(LANGUAGE_STORAGE_KEY, restored.language); } catch {}
+		void setAppLanguage(restored.language);
 	}
 	return next;
 }
